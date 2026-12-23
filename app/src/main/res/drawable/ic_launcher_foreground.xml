@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Lean Gauge Arc -->
+    <path
+        android:pathData="M24,66 A30,30 0 0,1 84,66"
+        android:strokeWidth="6"
+        android:strokeColor="#2A3242"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Active Sport Red Arc -->
+    <path
+        android:pathData="M54,36 A30,30 0 0,1 81,53"
+        android:strokeWidth="6"
+        android:strokeColor="#FF2E43"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Active Left Cyan Arc -->
+    <path
+        android:pathData="M27,53 A30,30 0 0,1 42,38.5"
+        android:strokeWidth="5"
+        android:strokeColor="#00D4FF"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Tilted Bike / Horizon Line -->
+    <path
+        android:pathData="M34,69 L74,47"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Needle Pivot -->
+    <path
+        android:pathData="M54,66 L73,42"
+        android:strokeWidth="4"
+        android:strokeColor="#FF2E43"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,61 A5,5 0 1,1 54,71 A5,5 0 1,1 54,61 Z" />
+    <!-- Quad Lock center diamond -->
+    <path
+        android:fillColor="#00D4FF"
+        android:pathData="M54,63.2 L56.8,66 L54,68.8 L51.2,66 Z" />
+</vector>

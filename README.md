@@ -1,0 +1,65 @@
+# MotoLean Pro – Nativer Motorrad-Schräglagenmesser (Android / Kotlin)
+
+Komplettes natives Kotlin- & Jetpack-Compose-Projekt für einen präzisen Motorrad-Schräglagenmesser – speziell ausgelegt für die **Quad-Lock-Befestigung in der Mitte der Gabelbrücke**.
+
+## Features im Überblick
+
+- **Echte 3D-Sensormathematik ohne Gimbal-Lock:** Nutzt Android `SensorManager` (`TYPE_GAME_ROTATION_VECTOR` oder `TYPE_ROTATION_VECTOR`), `TYPE_GYROSCOPE` und `TYPE_LINEAR_ACCELERATION` mit frei definierbarer Bike-Basis `(Right, Forward, Up)` – **unabhängig von der Neigung des Handys zum Fahrer** und invariant gegenüber Steigung, Wheelies und Bremsnicken.
+- **GPS-Zentripetal-Kompensation:** Verhindert in langgezogenen Kurven das langsame Abdriften des Beschleunigungssensors über $\phi_{\text{GPS}} = \arctan(v \cdot \Omega / g)$ (umschaltbar in den Einstellungen).
+- **Quad-Lock-Mitte Kalibrierungs-Assistent:**
+  - 3-2-1-Countdown-Nullpunktkalibrierung (Mittelwert über 60 Sensor-Samples)
+  - 2D-Live-Libelle & Neigungswinkel-Anzeige
+  - Hochformat, Querformat Links/Rechts oder Automatisch
+  - Feintrimmung für Roll (±5°), Pitch (±15°) und Gabelkopf-Yaw-Offset (±45°)
+  - Live-Diagnose (Sensorquelle, Abtastrate in Hz, Montagewinkel, GPS-Genauigkeit)
+- **Motorsport-Cockpit-HUD:**
+  - Hochkontrastiger AMOLED-Dark-Mode (optional extra heller Sonnenlicht-Modus)
+  - Analoge/digitale Canvas-Schräglagenanzeige mit Peak-Links/Rechts-Markern
+  - Pitch-/Wheelie-Balken, Kamm'scher Kreis (G-Force), Live-Schräglagen-Sparkline
+  - Haptik-/Ton-Warnung bei einstellbarer Warn- und Alarm-Schräglage
+  - Vollbild-/Display-wach-Modus (`FLAG_KEEP_SCREEN_ON`)
+  - Integrierter **Demo-Simulationsmodus** zum sofortigen Testen am Schreibtisch
+- **Statistik, Diagramme & Touren-Logbuch:**
+  - Vollständige Aufzeichnung inklusive optionalem **Location-Foreground-Service**
+  - Gesamt- & Einzel-Tour-Auswertung (Max L/R, Ø Kurvenwinkel, Kurvenzähler L/R, Distanz, Vmax, Max-G)
+  - Schräglagen-Histogramm (Links vs. Rechts in 10°-Klassen), interaktives Zeitdiagramm mit Scrubber & Kamm'scher Kreis
+  - **CSV-, Telemetry-Overlay-CSV- (DJI / Action), GPX- und JSON-Export** über Android Sharesheet
+  - Eingebaute Beispieltour zum sofortigen Ausprobieren der Charts
+- **Voll konfigurierbar:** Sensorquelle, Fusionsmodus, Abtastrate, Vibrationsfilter/Dämpfung, Zentripetal-Schwelle, Einheiten (`km/h` / `mph`), Nachkommastellen, Skala (45°–65°), Warnschwellen, Logging-Intervall (5/10/20 Hz).
+
+
+## Video-Overlay mit DJI Osmo Action / Telemetry Overlay
+
+Über **Statistik → Telemetry Overlay CSV (DJI / Action)** exportiert die App eine direkt kompatible Custom-CSV-Datei (`MotoLean_<Tour>_TelemetryOverlay.csv`, UTF-8, Dezimalpunkt, Komma-getrennt):
+
+- **Zeitstempel:** `utc (ms)` (Unix-Zeit in Millisekunden für automatische Zeitsynchronisation mit der Kamerauhr)
+- **GPS & Tacho:** `lat (deg)`, `lon (deg)`, `alt (m)`, `speed (m/s)` (bei fehlendem GPS-Fix automatisch leer, damit keine `(0, 0)`-Sprünge entstehen)
+- **Schräglage & Pitch:** `bank (deg)` (negativ = links, positiv = rechts), `pitch angle (deg)`
+- **Beschleunigung:** `accel x (m/s²)`, `accel y (m/s²)` sowie `g_lat (G)` und `g_lon (G)` als Extra-Streams
+
+Einfach in **Telemetry Overlay** neben dem DJI-Clip importieren (*Custom CSV*), über die Uhrzeit oder eine markante Kurve synchronisieren und bei Bedarf als transparentes Overlay-Video für DaVinci Resolve, CapCut oder Premiere exportieren.
+
+## So bekommst du die fertige APK (ohne Android Studio!)
+
+1. Auf [GitHub](https://github.com) ein neues Repository erstellen (privat oder öffentlich).
+2. Den **Inhalt** dieses Ordners (inklusive des versteckten Ordners `.github/workflows/build-apk.yml`!) hochladen bzw. per `git push` pushen:
+   ```bash
+   git init
+   git add .
+   git commit -m "Initial MotoLean Pro Android project"
+   git branch -M main
+   git remote add origin https://github.com/DEIN-NAME/MotoLeanPro.git
+   git push -u origin main
+   ```
+3. Auf GitHub oben auf den Tab **Actions** klicken → der Workflow **Build MotoLean Pro APK** startet automatisch (dauert ca. 2–4 Minuten).
+4. Den abgeschlossenen Lauf öffnen → ganz unten unter **Artifacts** die Datei `MotoLeanPro-APK` herunterladen.
+5. ZIP entpacken → `MotoLeanPro-debug.apk` aufs Android-Handy kopieren und installieren (*Installation aus unbekannten Quellen* für Dateimanager/Browser erlauben).
+
+*(Alternativ kannst du das Projekt natürlich jederzeit direkt in Android Studio öffnen, synchronisieren und über **Build → Build Bundle(s) / APK(s) → Build APK(s)** bauen.)*
+
+## Praxis-Tipps für die Quad-Lock-Mitte-Montage
+
+- **Vibrationsdämpfer unbedingt nutzen:** Hochfrequente Motorvibrationen an der Gabelbrücke können optische Bildstabilisatoren der Handy-Kamera schädigen und Sensorrauschen erhöhen.
+- **`GAME_ROTATION_VECTOR` bevorzugen:** Arbeitet ohne Magnetometer – Zündspulen, Lichtmaschine und Stahl-Lenkkopf verfälschen sonst leicht den Kompass.
+- **Kalibrierung:** Motorrad möglichst senkrecht auf ebenem Boden halten (z. B. Montageständer oder kurz draufsitzen, Füße hoch), 3-2-1-Kalibrierung starten.
+- **Hinweis zur Sicherheit:** Display immer nur mit kurzem Blick ablesen. Keine Einstellungen oder Kalibrierung während der Fahrt bedienen!

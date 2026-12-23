@@ -1,0 +1,51 @@
+name: Build MotoLean Pro APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Test & Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK einrichten
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Gradle 8.10.2 einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Unit-Tests (3D-Sensormathematik & Kalibrierung) ausfuehren
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Debug-APK kompilieren
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: APK fuer Upload bereitstellen
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/MotoLeanPro-debug.apk
+
+      - name: MotoLeanPro APK als Artifact hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLeanPro-APK
+          path: artifacts/MotoLeanPro-debug.apk
+          retention-days: 30
