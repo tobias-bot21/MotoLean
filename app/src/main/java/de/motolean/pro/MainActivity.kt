@@ -64,6 +64,10 @@ class MainActivity : ComponentActivity() {
         viewModel.onLocationPermissionResult(fine)
     }
 
+    private val rideImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importRide(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -81,20 +85,16 @@ class MainActivity : ComponentActivity() {
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val calibration by viewModel.calibration.collectAsStateWithLifecycle()
-            val calibrationUi by viewModel.calibrationUi.collectAsStateWithLifecycle()
-            val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-            val sparkline by viewModel.sparklineLean.collectAsStateWithLifecycle()
-            val kammTrail by viewModel.kammTrail.collectAsStateWithLifecycle()
-            val recording by viewModel.recording.collectAsStateWithLifecycle()
             val summaries by viewModel.rideSummaries.collectAsStateWithLifecycle()
             val selectedRide by viewModel.selectedRide.collectAsStateWithLifecycle()
+            val rideBusy by viewModel.rideBusy.collectAsStateWithLifecycle()
             val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
             val fullscreen by viewModel.fullscreenCockpit.collectAsStateWithLifecycle()
             val toastMsg by viewModel.toastMessage.collectAsStateWithLifecycle()
             val hasLocation by viewModel.hasLocationPermission.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.keepScreenOn) {
-                if (settings.keepScreenOn) {
+            LaunchedEffect(settings.keepScreenOn, selectedTab) {
+                if (settings.keepScreenOn && (selectedTab == AppTab.COCKPIT || selectedTab == AppTab.CALIBRATION)) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 val items = listOf(
                                     Triple(AppTab.COCKPIT, "Cockpit", Icons.Rounded.Speed),
-                                    Triple(AppTab.STATS, "Statistik", Icons.Rounded.BarChart),
+                                    Triple(AppTab.STATS, "Touren", Icons.Rounded.BarChart),
                                     Triple(AppTab.CALIBRATION, "Kalibrieren", Icons.Rounded.Tune),
                                     Triple(AppTab.SETTINGS, "Settings", Icons.Rounded.Settings)
                                 )
@@ -166,7 +166,12 @@ class MainActivity : ComponentActivity() {
                             .padding(innerPadding)
                     ) {
                         when (selectedTab) {
-                            AppTab.COCKPIT -> CockpitScreen(
+                            AppTab.COCKPIT -> {
+                                val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                                val sparkline by viewModel.sparklineLean.collectAsStateWithLifecycle()
+                                val kammTrail by viewModel.kammTrail.collectAsStateWithLifecycle()
+                                val recording by viewModel.recording.collectAsStateWithLifecycle()
+                                CockpitScreen(
                                 telemetry = telemetry,
                                 settings = settings,
                                 calibration = calibration,
@@ -185,7 +190,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRequestPermission = ::requestRuntimePermissionsIfNeeded,
                                 hasLocationPermission = hasLocation
-                            )
+                                )
+                            }
 
                             AppTab.STATS -> StatsScreen(
                                 summaries = summaries,
@@ -194,10 +200,16 @@ class MainActivity : ComponentActivity() {
                                 onSelectRide = viewModel::loadRideDetail,
                                 onLoadSample = viewModel::loadSampleRide,
                                 onDeleteRide = viewModel::deleteRide,
-                                onExportRide = viewModel::exportSelectedRide
+                                onExportRide = viewModel::exportSelectedRide,
+                                onImport = { rideImportLauncher.launch(arrayOf("*/*")) },
+                                onExportSrt = viewModel::exportVideoSrt,
+                                busy = rideBusy
                             )
 
-                            AppTab.CALIBRATION -> CalibrationScreen(
+                            AppTab.CALIBRATION -> {
+                                val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                                val calibrationUi by viewModel.calibrationUi.collectAsStateWithLifecycle()
+                                CalibrationScreen(
                                 telemetry = telemetry,
                                 calibration = calibration,
                                 uiState = calibrationUi,
@@ -212,7 +224,8 @@ class MainActivity : ComponentActivity() {
                                     viewModel.updateSettings { it.copy(demoModeEnabled = false) }
                                 },
                                 onRequestPermission = ::requestRuntimePermissionsIfNeeded
-                            )
+                                )
+                            }
 
                             AppTab.SETTINGS -> SettingsScreen(
                                 settings = settings,

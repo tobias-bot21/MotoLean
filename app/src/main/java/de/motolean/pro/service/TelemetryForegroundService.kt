@@ -23,6 +23,7 @@ class TelemetryForegroundService : Service() {
     override fun onDestroy() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        (application as MotoLeanApp).telemetryModel.onForegroundServiceStopped()
         super.onDestroy()
     }
 

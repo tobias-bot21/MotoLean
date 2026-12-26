@@ -2,6 +2,9 @@ package de.motolean.pro.data
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.JsonReader
+import de.motolean.pro.analysis.RideAnalysis
+import de.motolean.pro.model.RideClock
 import de.motolean.pro.model.CornerCounter
 import de.motolean.pro.model.RideRecord
 import de.motolean.pro.model.RideSummary
@@ -37,8 +40,8 @@ class RideRepository(context: Context) {
         ridesDir.listFiles()?.filter { it.extension == "json" && it != indexFile }?.forEach { file ->
             if (file.nameWithoutExtension !in known || file.lastModified() > indexFile.lastModified()) {
                 runCatching {
-                    val summary = parseSummary(JSONObject(file.readText()).getJSONObject("summary"))
-                    known[summary.id] = summary
+                    val summary = readEmbeddedSummary(file)
+                    if (summary != null) known[summary.id] = summary
                 }
             }
         }
@@ -51,31 +54,76 @@ class RideRepository(context: Context) {
         val file = File(ridesDir, "$id.json")
         if (!file.exists()) return RideRecord(summary, emptyList())
         val samples = runCatching {
-            val obj = JSONObject(file.readText())
-            val arr = obj.getJSONArray("samples")
-            ArrayList<TelemetrySample>(arr.length()).apply {
-                for (i in 0 until arr.length()) {
-                    val s = arr.getJSONArray(i)
-                    add(
-                        TelemetrySample(
-                            tMs = s.getLong(0),
-                            leanDeg = s.getDouble(1).toFloat(),
-                            pitchDeg = s.getDouble(2).toFloat(),
-                            speedMs = s.getDouble(3).toFloat(),
-                            gLat = s.getDouble(4).toFloat(),
-                            gLon = s.getDouble(5).toFloat(),
-                            lat = s.getDouble(6),
-                            lon = s.getDouble(7),
-                            alt = s.getDouble(8),
-                            gpsOk = s.getInt(9) == 1,
-                            speedOk = s.optInt(10, s.getInt(9)) == 1,
-                            altitudeOk = s.optInt(11, s.getInt(9)) == 1
-                        )
-                    )
+            val items = ArrayList<TelemetrySample>()
+            JsonReader(file.bufferedReader()).use { reader ->
+                reader.beginObject()
+                while (reader.hasNext()) {
+                    if (reader.nextName() != "samples") { reader.skipValue(); continue }
+                    reader.beginArray()
+                    while (reader.hasNext()) {
+                        reader.beginArray()
+                        val time = reader.nextLong()
+                        val lean = reader.nextDouble().toFloat()
+                        val pitch = reader.nextDouble().toFloat()
+                        val speed = reader.nextDouble().toFloat()
+                        val gLat = reader.nextDouble().toFloat()
+                        val gLon = reader.nextDouble().toFloat()
+                        val lat = reader.nextDouble()
+                        val lon = reader.nextDouble()
+                        val alt = reader.nextDouble()
+                        val gps = reader.nextInt() == 1
+                        val speedOk = if (reader.hasNext()) reader.nextInt() == 1 else gps
+                        val altitudeOk = if (reader.hasNext()) reader.nextInt() == 1 else gps
+                        while (reader.hasNext()) reader.skipValue()
+                        reader.endArray()
+                        if (time >= 0 && lean.isFinite() && pitch.isFinite() && speed.isFinite() && gLat.isFinite() && gLon.isFinite())
+                            items.add(TelemetrySample(time, lean, pitch, speed, gLat, gLon, lat, lon, alt, gps, speedOk, altitudeOk))
+                    }
+                    reader.endArray()
                 }
+                reader.endObject()
             }
+            if ((1 until items.size).any { items[it - 1].tMs > items[it].tMs }) items.sortedBy { it.tMs } else items
         }.getOrDefault(emptyList())
         return RideRecord(summary, samples)
+    }
+
+    private fun readEmbeddedSummary(file: File): RideSummary? {
+        JsonReader(file.bufferedReader()).use { reader ->
+            reader.beginObject()
+            while (reader.hasNext()) {
+                when (reader.nextName()) {
+                    "summary" -> {
+                        val obj = JSONObject()
+                        reader.beginObject()
+                        while (reader.hasNext()) {
+                            val key = reader.nextName()
+                            when (reader.peek()) {
+                                android.util.JsonToken.STRING -> obj.put(key, reader.nextString())
+                                android.util.JsonToken.NUMBER -> {
+                                    val number = reader.nextString()
+                                    obj.put(key, number.toLongOrNull() ?: number.toDouble())
+                                }
+                                android.util.JsonToken.BOOLEAN -> obj.put(key, reader.nextBoolean())
+                                android.util.JsonToken.BEGIN_ARRAY -> {
+                                    val arr = JSONArray()
+                                    reader.beginArray()
+                                    while (reader.hasNext()) arr.put(reader.nextInt())
+                                    reader.endArray()
+                                    obj.put(key, arr)
+                                }
+                                else -> reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                        return parseSummary(obj)
+                    }
+                    "samples" -> return null // legacy file: index is still the authoritative source
+                    else -> reader.skipValue()
+                }
+            }
+        }
+        return null
     }
 
     private fun writeAtomically(file: File, write: (Writer) -> Unit) {
@@ -151,7 +199,8 @@ class RideRepository(context: Context) {
         samples: List<TelemetrySample>,
         cornerThresholdDeg: Float,
         isSample: Boolean = false,
-        activeDurationMs: Long? = null
+        activeDurationMs: Long? = null,
+        hasAbsoluteTime: Boolean = true
     ): RideSummary {
         if (samples.isEmpty()) {
             return RideSummary(
@@ -171,7 +220,9 @@ class RideRepository(context: Context) {
                 maxBrakeG = 0f,
                 maxLatG = 0f,
                 maxWheelieDeg = 0f,
-                isSample = isSample
+                isSample = isSample,
+                cornerThresholdDeg = cornerThresholdDeg,
+                hasAbsoluteTime = hasAbsoluteTime
             )
         }
 
@@ -239,22 +290,41 @@ class RideRepository(context: Context) {
             maxWheelieDeg = maxWheelie,
             isSample = isSample,
             leftBins = leftBins.toList(),
-            rightBins = rightBins.toList()
+            rightBins = rightBins.toList(),
+            cornerThresholdDeg = cornerThresholdDeg,
+            hasAbsoluteTime = hasAbsoluteTime
         )
     }
 
-    fun createSampleRide(): RideRecord {
+    fun saveImportedRide(data: ImportedRide, preferredThreshold: Float): RideRecord {
+        var distance = 0.0
+        for (i in 1 until data.samples.size) distance += RideClock.distanceStep(data.samples[i - 1], data.samples[i])
+        val summary = buildSummaryFromSamples(
+            name = "Import • " + data.name + if (data.startedAtMs == null) " (ohne UTC)" else "",
+            startedAtMs = data.startedAtMs ?: System.currentTimeMillis(),
+            distanceMeters = data.distanceM ?: distance,
+            samples = data.samples,
+            cornerThresholdDeg = data.thresholdDeg ?: preferredThreshold,
+            isSample = data.isSample,
+            activeDurationMs = data.durationMs ?: RideAnalysis.activeDuration(data.samples),
+            hasAbsoluteTime = data.startedAtMs != null
+        )
+        saveRide(summary, data.samples)
+        return RideRecord(summary, data.samples)
+    }
+
+    fun createSampleRide(variant: Int = 0): RideRecord {
         val samples = ArrayList<TelemetrySample>(600)
-        var lat = 47.9820
-        var lon = 8.7650
+        var lat = 47.9820 + variant * 0.012
+        var lon = 8.7650 + variant * 0.018
         var heading = 0.65
         var dist = 0.0
-        val startMs = System.currentTimeMillis() - 1000L * 60 * 60 * 20
+        val startMs = System.currentTimeMillis() - 1000L * 60 * 60 * (20 + variant * 24)
 
         for (i in 0 until 600) {
             val tMs = i * 200L
             val sec = tMs / 1000.0
-            val lean = when {
+            val lean = (when {
                 sec < 8 -> 0f
                 sec < 15 -> (39f * sin((sec - 8) / 7.0 * PI)).toFloat()
                 sec < 18 -> 0f
@@ -274,9 +344,9 @@ class RideRepository(context: Context) {
                 sec < 107 -> (36f * sin((sec - 101) / 6.0 * PI)).toFloat()
                 sec < 114 -> (-29f * sin((sec - 107) / 7.0 * PI)).toFloat()
                 else -> 0f
-            } + (sin(sec * 7.4) * 0.45).toFloat()
+            } + (sin(sec * 7.4) * 0.45).toFloat()) * if (variant == 0) 1f else 0.73f
 
-            val speedKmh = (78f + 26f * cos(sec * 0.25) - abs(lean) * 0.35f).toFloat().coerceIn(52f, 128f)
+            val speedKmh = ((78f + 26f * cos(sec * 0.25) - abs(lean) * 0.35f).toFloat() * if (variant == 0) 1f else 0.84f).coerceIn(40f, 128f)
             val speedMs = speedKmh / 3.6f
             val gLat = tan(Math.toRadians(lean.toDouble())).toFloat().coerceIn(-1.35f, 1.35f)
             val gLon = when {
@@ -309,8 +379,8 @@ class RideRepository(context: Context) {
         }
 
         val summary = buildSummaryFromSamples(
-            id = "sample_hegau_pass",
-            name = "Beispieltour • Passkurven",
+            id = if (variant == 0) "sample_hegau_pass" else "sample_hegau_flow",
+            name = if (variant == 0) "Demo • Passkurven" else "Demo • Landstraße",
             startedAtMs = startMs,
             distanceMeters = dist,
             samples = samples,
@@ -350,6 +420,8 @@ class RideRepository(context: Context) {
         .put("isSample", s.isSample)
         .put("leftBins", JSONArray(s.leftBins))
         .put("rightBins", JSONArray(s.rightBins))
+        .put("cornerThresholdDeg", s.cornerThresholdDeg.toDouble())
+        .put("hasAbsoluteTime", s.hasAbsoluteTime)
 
     private fun parseSummary(o: JSONObject): RideSummary {
         fun readBins(key: String): List<Int> {
@@ -373,9 +445,11 @@ class RideRepository(context: Context) {
             maxBrakeG = o.optDouble("maxBrakeG", 0.0).toFloat(),
             maxLatG = o.optDouble("maxLatG", 0.0).toFloat(),
             maxWheelieDeg = o.optDouble("maxWheelieDeg", 0.0).toFloat(),
-            isSample = o.optBoolean("isSample", false),
+            isSample = o.optBoolean("isSample", false) || o.optString("name", "").startsWith("Demo-Fahrt"),
             leftBins = readBins("leftBins"),
-            rightBins = readBins("rightBins")
+            rightBins = readBins("rightBins"),
+            cornerThresholdDeg = o.optDouble("cornerThresholdDeg", 15.0).toFloat().coerceIn(8f, 60f),
+            hasAbsoluteTime = o.optBoolean("hasAbsoluteTime", true)
         )
     }
 

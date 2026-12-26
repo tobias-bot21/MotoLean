@@ -206,7 +206,9 @@ data class RideSummary(
     val isSample: Boolean = false,
     /** Distribution bins for left & right: [0-10, 10-20, 20-30, 30-40, 40-50, 50+] */
     val leftBins: List<Int> = List(6) { 0 },
-    val rightBins: List<Int> = List(6) { 0 }
+    val rightBins: List<Int> = List(6) { 0 },
+    val cornerThresholdDeg: Float = 15f,
+    val hasAbsoluteTime: Boolean = true
 )
 
 data class RideRecord(

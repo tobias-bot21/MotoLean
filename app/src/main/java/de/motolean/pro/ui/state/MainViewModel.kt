@@ -3,12 +3,15 @@ package de.motolean.pro.ui.state
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.motolean.pro.data.PreferencesRepository
 import de.motolean.pro.data.RideRepository
+import de.motolean.pro.data.RideImport
 import de.motolean.pro.math.LeanAngleMath
 import de.motolean.pro.model.AppSettings
 import de.motolean.pro.model.AppTab
@@ -78,6 +81,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _rideSummaries = MutableStateFlow<List<RideSummary>>(emptyList())
     val rideSummaries: StateFlow<List<RideSummary>> = _rideSummaries.asStateFlow()
 
+    private val _rideBusy = MutableStateFlow(false)
+    val rideBusy: StateFlow<Boolean> = _rideBusy.asStateFlow()
+
     private val _selectedRide = MutableStateFlow<RideRecord?>(null)
     val selectedRide: StateFlow<RideRecord?> = _selectedRide.asStateFlow()
 
@@ -142,8 +148,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 rideRepo.listSummaries()
             }
             _rideSummaries.value = loaded
-            loaded.firstOrNull()?.let { first ->
-                loadRideDetail(first.id)
+            if (_selectedTab.value == AppTab.STATS && _selectedRide.value == null) {
+                loaded.firstOrNull()?.let { loadRideDetail(it.id) }
             }
         }
         viewModelScope.launch {
@@ -164,7 +170,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun onActivityVisibilityChanged(visible: Boolean) {
         activityVisible = visible
         if (visible) {
-            startDataSource()
+            refreshDataSource()
         } else {
             if (_calibrationUi.value.isSampling || _calibrationUi.value.isCountingDown) cancelCalibration()
             if (_recording.value.isRecording && !_recording.value.isPaused && !foregroundReady) {
@@ -185,6 +191,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else TelemetryForegroundService.stop(getApplication())
     }
 
+    fun onForegroundServiceStopped() {
+        if (foregroundReady) onForegroundServiceFailure()
+    }
+
     fun onForegroundServiceFailure() {
         foregroundReady = false
         if (!activityVisible && _recording.value.isRecording) {
@@ -195,7 +205,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectTab(tab: AppTab) {
+        if (_selectedTab.value == tab) return
+        if (_calibrationUi.value.isSampling || _calibrationUi.value.isCountingDown) cancelCalibration()
         _selectedTab.value = tab
+        if (tab == AppTab.STATS && !_rideBusy.value && _selectedRide.value == null) {
+            _rideSummaries.value.firstOrNull()?.let { loadRideDetail(it.id) }
+        }
+        refreshDataSource()
     }
 
     fun toggleFullscreenCockpit() {
@@ -226,6 +242,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkLocationPermission(): Boolean {
         val ctx = getApplication<Application>()
         return ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun visibleLiveScreen(): Boolean = activityVisible &&
+        (_selectedTab.value == AppTab.COCKPIT || _selectedTab.value == AppTab.CALIBRATION)
+
+    /** No GNSS or high-rate sensor callbacks while reviewing a saved ride, unless logging. */
+    private fun refreshDataSource() {
+        val active = _recording.value.isRecording && !_recording.value.isPaused && (activityVisible || foregroundReady)
+        if (visibleLiveScreen() || active) startDataSource()
+        else {
+            sensorEngine.stop()
+            stopDemoLoop()
+            _telemetry.value = LiveTelemetry()
+        }
     }
 
     private fun startDataSource() {
@@ -261,10 +291,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun processIncomingTelemetry(raw: LiveTelemetry) {
         val nowMs = SystemClock.elapsedRealtime()
+        val liveUi = visibleLiveScreen()
+        val cockpitUi = activityVisible && _selectedTab.value == AppTab.COCKPIT
         val measuring = _settings.value.demoModeEnabled || (_calibration.value.isCalibrated && sensorEngine.hasRideAttitude())
         if (!measuring) {
             // Diagnostics/calibration still receive the sensor estimate, but it is not logged as riding data.
-            if (nowMs - lastUiPublishMs >= 33L) {
+            if (liveUi && nowMs - lastUiPublishMs >= 33L) {
                 lastUiPublishMs = nowMs
                 _telemetry.value = raw.copy(alertLevel = 0)
             }
@@ -279,7 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (raw.pitchDeg > peakPitchUp) peakPitchUp = raw.pitchDeg
         if (raw.pitchDeg < peakPitchDown) peakPitchDown = raw.pitchDeg
 
-        val enriched = raw.copy(
+        val enriched = if (liveUi && nowMs - lastUiPublishMs >= 33L) raw.copy(
             peakLeftDeg = peakLeft,
             peakRightDeg = peakRight,
             peakAccelG = peakAccelG,
@@ -287,12 +319,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             peakLatG = peakLatG,
             peakPitchUpDeg = peakPitchUp,
             peakPitchDownDeg = peakPitchDown
-        )
-        if (nowMs - lastUiPublishMs >= 33L) {
+        ) else raw
+        if (liveUi && nowMs - lastUiPublishMs >= 33L) {
             lastUiPublishMs = nowMs
             _telemetry.value = enriched
         }
-        if (nowMs - lastUiHistoryPushMs >= 50L) {
+        if (cockpitUi && nowMs - lastUiHistoryPushMs >= 50L) {
             lastUiHistoryPushMs = nowMs
             sparkBuffer.addLast(enriched.leanDeg)
             while (sparkBuffer.size > 90) sparkBuffer.removeFirst()
@@ -304,7 +336,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // Alerts only on Cockpit tab and when not calibrating
-        if (activityVisible && enriched.alertLevel > 0 && !_calibrationUi.value.isSampling && !_calibrationUi.value.isCountingDown) {
+        if (cockpitUi && enriched.alertLevel > 0 && !_calibrationUi.value.isSampling && !_calibrationUi.value.isCountingDown) {
             val s = _settings.value
             if (_selectedTab.value == AppTab.COCKPIT && (s.audioAlertEnabled || s.hapticAlertEnabled)) {
                 alertManager.triggerLeanAlert(enriched.alertLevel, s.audioAlertEnabled, s.hapticAlertEnabled)
@@ -528,7 +560,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             kammBuffer.clear()
             _sparklineLean.value = emptyList()
             _kammTrail.value = emptyList()
-            startDataSource()
+            refreshDataSource()
         } else {
             sensorEngine.updateConfig(updated, _calibration.value)
         }
@@ -621,6 +653,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             elapsedMs = rideClock?.activeTime(now) ?: cur.elapsedMs
         )
         stopForegroundRecording()
+        refreshDataSource()
     }
 
     fun togglePauseRecording() {
@@ -631,7 +664,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             nextRecSampleMs = 0L
             previousDistanceSample = null
             _recording.value = cur.copy(isPaused = false)
-            startDataSource()
+            refreshDataSource()
             startForegroundRecording()
         } else pauseRecording()
         alertManager.triggerShortTick()
@@ -663,6 +696,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (snapshot.size < 3) {
                 _recording.value = RecordingState()
                 recTimerJob?.cancel()
+                refreshDataSource()
                 showToast("Aufzeichnung zu kurz – nicht gespeichert")
                 return@launch
             }
@@ -674,6 +708,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 recTimerJob?.cancel()
                 _recording.value = RecordingState()
+                refreshDataSource()
                 recordedSamples.clear()
                 _rideSummaries.value = list
                 detailJob?.cancel()
@@ -688,20 +723,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadRideDetail(id: String) {
+        if (_rideBusy.value || _selectedRide.value?.summary?.id == id) return
         detailJob?.cancel()
+        _selectedRide.value = null
         detailJob = viewModelScope.launch {
             val rec = withContext(Dispatchers.IO) { rideRepo.loadRide(id) }
             _selectedRide.value = rec
+            if (rec == null) showToast("Tour nicht gefunden.")
         }
     }
 
     fun loadSampleRide() {
+        if (_rideBusy.value) return
+        detailJob?.cancel()
+        _rideBusy.value = true
         viewModelScope.launch {
-            val sample = withContext(Dispatchers.IO) { rideRepo.createSampleRide() }
-            val list = withContext(Dispatchers.IO) { rideRepo.listSummaries() }
-            _rideSummaries.value = list
-            _selectedRide.value = sample
-            showToast("Beispieltour geladen")
+            try {
+                val (sample, list) = withContext(Dispatchers.IO) {
+                    rideRepo.createSampleRide(1)
+                    val first = rideRepo.createSampleRide(0)
+                    first to rideRepo.listSummaries()
+                }
+                _rideSummaries.value = list
+                _selectedRide.value = sample
+                showToast("Zwei Beispieltouren geladen (Demo)")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { showToast("Beispieltouren konnten nicht geladen werden.") }
+            finally { _rideBusy.value = false }
+        }
+    }
+
+    fun importRide(uri: Uri) {
+        if (_rideBusy.value) return
+        detailJob?.cancel()
+        _rideBusy.value = true
+        val threshold = _settings.value.cornerThresholdDeg
+        viewModelScope.launch {
+            try {
+                val (record, list) = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: "MotoLean-Import"
+                    val data = resolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        RideImport.read(it, name)
+                    } ?: throw IllegalArgumentException("Datei konnte nicht geöffnet werden.")
+                    val rec = rideRepo.saveImportedRide(data, threshold)
+                    rec to rideRepo.listSummaries()
+                }
+                _rideSummaries.value = list
+                _selectedRide.value = record
+                showToast("Importiert: ${record.samples.size} Messpunkte")
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { showToast("Import fehlgeschlagen: ${e.message?.take(100) ?: "Ungültige Datei"}") }
+            finally { _rideBusy.value = false }
         }
     }
 
@@ -739,17 +814,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportSelectedRide(format: ExportFormat) {
-        val rec = _selectedRide.value
-        if (rec == null || rec.samples.isEmpty()) {
-            showToast("Keine Tourdaten zum Exportieren ausgewählt")
+        val rec = _selectedRide.value ?: return
+        if (format == ExportFormat.TELEMETRY_OVERLAY && !rec.summary.hasAbsoluteTime) {
+            showToast("CSV-Import ohne UTC-Zeitbasis. Verwende Video-SRT mit manuellem Offset.")
             return
         }
+        exportRide { ExportHelper.prepareShare(getApplication(), rec, format) }
+    }
+
+    fun exportVideoSrt(offsetMs: Long, durationMs: Long) {
+        val rec = _selectedRide.value ?: return
+        val unit = _settings.value.speedUnit
+        exportRide { ExportHelper.prepareSrtShare(getApplication(), rec, offsetMs, durationMs, unit) }
+    }
+
+    private fun exportRide(prepare: () -> android.content.Intent?) {
+        if (_rideBusy.value || _selectedRide.value?.samples.isNullOrEmpty()) return
+        _rideBusy.value = true
         viewModelScope.launch {
-            val intent = withContext(Dispatchers.IO) { ExportHelper.prepareShare(getApplication(), rec, format) }
-            if (intent == null || !activityVisible ||
-                runCatching { getApplication<Application>().startActivity(intent) }.isFailure) {
-                showToast("Export fehlgeschlagen oder App nicht im Vordergrund.")
-            }
+            try {
+                val intent = withContext(Dispatchers.IO) { prepare() }
+                if (intent == null || !activityVisible ||
+                    runCatching { getApplication<Application>().startActivity(intent) }.isFailure) {
+                    showToast("Export fehlgeschlagen oder App nicht im Vordergrund.")
+                }
+            } finally { _rideBusy.value = false }
         }
     }
 
