@@ -4,23 +4,23 @@ Komplettes natives Kotlin- & Jetpack-Compose-Projekt für einen präzisen Motorr
 
 ## Features im Überblick
 
-- **Echte 3D-Sensormathematik ohne Gimbal-Lock:** Nutzt Android `SensorManager` (`TYPE_GAME_ROTATION_VECTOR` oder `TYPE_ROTATION_VECTOR`), `TYPE_GYROSCOPE` und `TYPE_LINEAR_ACCELERATION` mit frei definierbarer Bike-Basis `(Right, Forward, Up)` – **unabhängig von der Neigung des Handys zum Fahrer** und invariant gegenüber Steigung, Wheelies und Bremsnicken.
-- **GPS-Zentripetal-Kompensation:** Verhindert in langgezogenen Kurven das langsame Abdriften des Beschleunigungssensors über $\phi_{\text{GPS}} = \arctan(v \cdot \Omega / g)$ (umschaltbar in den Einstellungen).
+- **Echte 3D-Sensormathematik ohne Gimbal-Lock:** Nutzt Android `SensorManager` (`TYPE_GAME_ROTATION_VECTOR` oder `TYPE_ROTATION_VECTOR`), `TYPE_GYROSCOPE` und `TYPE_LINEAR_ACCELERATION` mit frei definierbarer Bike-Basis `(Right, Forward, Up)` – **unabhängig von der Neigung des Handys zum Fahrer** mit getrenntem Roll- und Pitch-Winkel (bis zur geometrischen Grenze nahe einer vertikalen Fahrzeuglängsachse).
+- **GPS-Zentripetal-Kompensation:** Schätzt in gleichmäßigen Kurven die Gleichgewichtsschräglage über $\phi_{\text{GPS}} = \arctan(v \cdot \Omega / g)$ (umschaltbar; bei ungültigen GPS-/Gyrodaten und schnellen Roll-/Pitch-Bewegungen reduziert oder deaktiviert).
 - **Quad-Lock-Mitte Kalibrierungs-Assistent:**
   - 3-2-1-Countdown-Nullpunktkalibrierung (Mittelwert über 60 Sensor-Samples)
   - 2D-Live-Libelle & Neigungswinkel-Anzeige
-  - Hochformat, Querformat Links/Rechts oder Automatisch
+  - Hochformat, Querformat Links/Rechts oder Automatisch (Displayausrichtung bei der Kalibrierung fixiert)
   - Feintrimmung für Roll (±5°), Pitch (±15°) und Gabelkopf-Yaw-Offset (±45°)
   - Live-Diagnose (Sensorquelle, Abtastrate in Hz, Montagewinkel, GPS-Genauigkeit)
 - **Motorsport-Cockpit-HUD:**
   - Hochkontrastiger AMOLED-Dark-Mode (optional extra heller Sonnenlicht-Modus)
   - Analoge/digitale Canvas-Schräglagenanzeige mit Peak-Links/Rechts-Markern
-  - Pitch-/Wheelie-Balken, Kamm'scher Kreis (G-Force), Live-Schräglagen-Sparkline
+  - Pitch-/Wheelie-Balken, G-Kraft-Diagramm (horizontal, keine Grip-Reserve), Live-Schräglagen-Sparkline
   - Haptik-/Ton-Warnung bei einstellbarer Warn- und Alarm-Schräglage
   - Vollbild-/Display-wach-Modus (`FLAG_KEEP_SCREEN_ON`)
   - Integrierter **Demo-Simulationsmodus** zum sofortigen Testen am Schreibtisch
 - **Statistik, Diagramme & Touren-Logbuch:**
-  - Vollständige Aufzeichnung inklusive optionalem **Location-Foreground-Service**
+  - Aufzeichnung mit **Location-Foreground-Service** bei präziser Standortberechtigung, monotone Zeitbasis, automatische Zwischenspeicherung etwa alle 60 Sekunden
   - Gesamt- & Einzel-Tour-Auswertung (Max L/R, Ø Kurvenwinkel, Kurvenzähler L/R, Distanz, Vmax, Max-G)
   - Schräglagen-Histogramm (Links vs. Rechts in 10°-Klassen), interaktives Zeitdiagramm mit Scrubber & Kamm'scher Kreis
   - **CSV-, Telemetry-Overlay-CSV- (DJI / Action), GPX- und JSON-Export** über Android Sharesheet
@@ -61,5 +61,32 @@ Einfach in **Telemetry Overlay** neben dem DJI-Clip importieren (*Custom CSV*), 
 
 - **Vibrationsdämpfer unbedingt nutzen:** Hochfrequente Motorvibrationen an der Gabelbrücke können optische Bildstabilisatoren der Handy-Kamera schädigen und Sensorrauschen erhöhen.
 - **`GAME_ROTATION_VECTOR` bevorzugen:** Arbeitet ohne Magnetometer – Zündspulen, Lichtmaschine und Stahl-Lenkkopf verfälschen sonst leicht den Kompass.
-- **Kalibrierung:** Motorrad möglichst senkrecht auf ebenem Boden halten (z. B. Montageständer oder kurz draufsitzen, Füße hoch), 3-2-1-Kalibrierung starten.
-- **Hinweis zur Sicherheit:** Display immer nur mit kurzem Blick ablesen. Keine Einstellungen oder Kalibrierung während der Fahrt bedienen!
+- **Kalibrierung:** Motorrad im Stand auf ebenem Boden sicher senkrecht abstützen, Lenker geradeaus, 3-2-1-Kalibrierung starten.
+- **Hinweis zur Sicherheit:** Messwerte dienen der nachträglichen Analyse. Keine Bedienung während der Fahrt. Schwellen und G-Kreis sind keine Aussage zur tatsächlichen Reifenhaftung oder sicheren Schräglage.
+
+
+## Messgrenzen und Praxistest
+
+- Der GPS-/Gyro-Wert ist eine Gleichgewichtsschätzung. Fahrerhaltung, Kurvenüberhöhung, Lenkbewegungen der Gabelbrückenhalterung, Vibrationen und Fehler der Smartphone-Sensorfusion können die Messung beeinflussen. Eine exakte Chassis-Schräglage ist ohne externe Referenz nicht garantiert.
+- Für echte Fahrten ist eine Kalibrierung und ein aktueller 3D-Rotationssensor erforderlich. Der reine Beschleunigungssensor dient nur der Standdiagnose.
+- Bei GPS-Verlust bleiben die Lagedaten verfügbar; Geschwindigkeit und GPS-Position werden als fehlend behandelt. Distanz ist eine Integration verfügbarer GPS-Geschwindigkeit, keine Schätzung während einer GPS-Lücke.
+- Die aktive Fahrtzeit schließt Pausen aus; Export-Zeitstempel und Zeitdiagramm erhalten reale Zeitlücken für die Kamera-Synchronisation. GPX trennt Segmente über Lücken.
+- Eine Fahrt kann nach Prozessabbruch nur bis zum letzten erfolgreichen Checkpoint wiederhergestellt werden. Ohne präzise Standortberechtigung pausiert sie, sobald die App in den Hintergrund wechselt. Zurückgelegte Demo-Touren zählen nicht zur echten Gesamtbilanz.
+- Vor der Nutzung: am sicher abgestützten Motorrad die Anzeige gegen einen unabhängigen Winkelmesser bei 0°, links/rechts geneigt und unterschiedlichen Montagewinkeln prüfen. Danach den Demo-Modus, Pausieren/Fortsetzen, App-Wechsel, GPS-Verlust, Sperrbildschirm, Export und Wiederherstellung auf echten Android-Geräten testen. Keine Messwerte als Fahranweisung verwenden.
+
+## MotoLean 1.2 – Tourenlabor
+
+Unter **Touren** gibt es jetzt fünf Ansichten: Übersicht, Karte, Kurven, Vergleich und Video.
+
+- **Karte:** Offline-GPS-Track mit Nordausrichtung, metrischem Raster, Zoom, Verschieben und antippbaren Messpunkten. Türkis = links, Orange = rechts; Farbe ist keine Haftungsbewertung. Keine Straßenkarten oder externen Kartendienste. GPS-Ausfälle, Aufnahmepausen und unplausible Positionssprünge werden nicht verbunden.
+- **Kurven:** Einzelne links/rechts erkannte Kurven anhand der bei der Aufzeichnung gespeicherten Schräglagenschwelle. Dauer, maximale und mittlere Schräglage, Tempo bei Eintritt / maximaler Schräglage / Austritt, und Quer-G. Der sogenannte Scheitel ist der Messpunkt des maximalen Winkels, nicht notwendigerweise der fahrdynamische oder geometrische Kurvenscheitel.
+- **Vergleich:** Zwei oder drei Touren nebeneinander; simulierte und echte Fahrten werden getrennt.
+- **Import:** MotoLean-JSON und reguläre oder Telemetry-Overlay-CSV aus dem Android-Dateidialog. Keine beliebigen GPX-Dateien, da ihnen Schräglagendaten fehlen. Bei relativen CSV-Zeitstempeln gibt es keine absolute UTC-Zeit; der UTC-Overlay-Export ist dann deaktiviert. Alte Dateien bleiben lesbar.
+- **Video:** Optional einen lokalen Videoclip auswählen, die Telemetrie darüber ansehen und den Zeitversatz in Sekunden einstellen. Positiver Offset bedeutet, dass das Video nach Beginn der Fahrt startete. SRT-Untertexte für Videoeditoren oder der bestehende Telemetry-Overlay-CSV-Export. Der Originalclip bleibt unverändert; die App rendert keinen neuen Videoclip. Ohne Video funktioniert die Vorschau ebenfalls.
+- **Wintertest:** Mit „2 Beispieltouren laden“ gibt es sofort zwei gekennzeichnete simulierte Touren für Karte, Vergleich, Kurven und Video-Vorschau. Alle Verarbeitung erfolgt lokal.
+- **Performance:** Bei nicht aktiver Aufzeichnung werden GPS und die 3D-Sensoren auf Touren- und Einstellungsseiten abgeschaltet. Nur sichtbare Live-Ansichten beziehen die hochfrequenten UI-Daten. Fahrten und Exporte werden zeilenweise verarbeitet, um zusätzliche große JSON-Arrays zu vermeiden.
+
+Die reale Messgenauigkeit, Hintergrundaufzeichnung und der Video-Workflow auf konkreter Hardware benötigen weiterhin einen Gerätetest. Die App ist keine Anzeige einer sicheren Schräglage oder Reifenhaftung.
+
+## Play Store (1.2.1 Beta)
+Android 16 (API 36), minSdk 26. Das bestehende Paket de.motolean.pro bleibt erhalten. Der Play-Build ist zunächst ausschließlich zur geschlossenen Erprobung vorgesehen. Signierung, öffentliche Datenschutz-URL, Store-Eintrag und FGS-Deklaration: siehe [Play-Console-Checkliste](playstore/PLAY_CONSOLE.md). Der Workflow erzeugt ein **unsigniertes AAB** und eine separate Test-APK; der Kontoinhaber signiert ausschließlich mit seinem privaten Upload-Key. Neue Builds deaktivieren automatische Android-Backups; Fahrten vor einem Gerätewechsel oder einer Deinstallation als JSON sichern. GPS wird nach einer Zweck-Erklärung optional freigegeben. Bei aktiver echter GPS-Aufzeichnung mit zugelassenen Benachrichtigungen ermöglicht die Benachrichtigung auch das Pausieren. Ohne diese Voraussetzungen wird nur in der sichtbaren App aufgezeichnet.

@@ -85,8 +85,9 @@ fun KammCircleCanvas(
             for (i in 0 until n) {
                 val (tl, tn) = trail[i]
                 val frac = (i + 1).toFloat() / n
-                val px = c.x + (tl / maxG).coerceIn(-1f, 1f) * r
-                val py = c.y - (tn / maxG).coerceIn(-1f, 1f) * r
+                val scale = r / maxOf(maxG, hypot(tl, tn))
+                val px = c.x + tl * scale
+                val py = c.y - tn * scale
                 drawCircle(
                     color = TelemetryCyan.copy(alpha = frac * 0.45f),
                     radius = (1.5f + frac * 2f).dp.toPx(),
@@ -97,13 +98,10 @@ fun KammCircleCanvas(
 
         // Vector line + live G dot
         val total = hypot(gLat, gLon)
-        val dotColor = when {
-            total >= 1.15f -> SportRed
-            total >= 0.8f -> WarnAmber
-            else -> GripGreen
-        }
-        val dx = (gLat / maxG).coerceIn(-1f, 1f) * r
-        val dy = -(gLon / maxG).coerceIn(-1f, 1f) * r
+        val dotColor = TelemetryCyan
+        val scale = r / maxOf(maxG, total)
+        val dx = gLat * scale
+        val dy = -gLon * scale
         val tip = Offset(c.x + dx, c.y + dy)
 
         drawLine(

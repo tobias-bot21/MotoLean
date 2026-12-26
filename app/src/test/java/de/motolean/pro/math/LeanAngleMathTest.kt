@@ -62,13 +62,13 @@ class LeanAngleMathTest {
         val calUp = Vec3(0f, 0.7071068f, 0.7071068f).normalized()
         val basis = LeanAngleMath.buildBikeBasis(calUp, MountOrientation.PORTRAIT)
 
-        // Lean RIGHT 30° then pitch NOSE UP 15° (in bike frame, world UP tilts forward: -15° around right axis)
-        val leaned = rotateAroundAxis(basis.up, basis.forward, -30f)
-        val leanedAndPitched = rotateAroundAxis(leaned, basis.right, -15f)
+        // Heading-relative pitch then roll about the longitudinal body axis.
+        val pitched = rotateAroundAxis(basis.up, basis.right, -15f)
+        val leanedAndPitched = rotateAroundAxis(pitched, basis.forward, -30f)
         val result = LeanAngleMath.computeAttitude(leanedAndPitched, basis)
 
         assertEquals(30f, result.leanDeg, 0.5f)
-        assertTrue("Expected positive wheelie pitch, got ${result.pitchDeg}", result.pitchDeg > 10f)
+        assertEquals(15f, result.pitchDeg, 0.1f)
 
         // Stoppie / hard braking (-10° nose down => world UP rotates +10° around right axis)
         val stoppieUp = rotateAroundAxis(basis.up, basis.right, 10f)
@@ -125,5 +125,57 @@ class LeanAngleMathTest {
         )
         assertTrue(fastActive)
         assertTrue(fastLean > 25f && fastLean < 40f)
+    }
+
+    @Test
+    fun purePitchAndRollDoNotBecomeGpsTurns() {
+        val basis = LeanAngleMath.buildBikeBasis(Vec3(0f, 1f, 0f), MountOrientation.PORTRAIT)
+        assertEquals(0f, LeanAngleMath.computeCentripetalLeanDeg(25f, basis.right * 0.8f, basis), 0.001f)
+        val tilted = rotateAroundAxis(basis.up, basis.right, -30f)
+        assertEquals(0f, LeanAngleMath.computeSignedTurnRateRadSec(basis.forward * 0.6f, basis, tilted), 0.001f)
+    }
+
+    @Test
+    fun yawRateWithLeanAndPitchUsesCurrentVertical() {
+        val basis = LeanAngleMath.buildBikeBasis(Vec3(0f, 1f, 0f), MountOrientation.PORTRAIT)
+        val pitched = rotateAroundAxis(basis.up, basis.right, -20f)
+        val currentUp = rotateAroundAxis(pitched, basis.forward, -45f)
+        assertEquals(0.5f, LeanAngleMath.computeSignedTurnRateRadSec(currentUp * -0.5f, basis, currentUp), 0.001f)
+        assertEquals(-0.5f, LeanAngleMath.computeSignedTurnRateRadSec(currentUp * 0.5f, basis, currentUp), 0.001f)
+    }
+
+    @Test
+    fun horizontalGIsNotReducedBy45DegreeLean() {
+        val basis = LeanAngleMath.buildBikeBasis(Vec3(0f, 1f, 0f), MountOrientation.PORTRAIT)
+        val currentUp = rotateAroundAxis(basis.up, basis.forward, -45f)
+        val right = basis.forward.cross(currentUp).normalized()
+        val accel = right * LeanAngleMath.GRAVITY + basis.forward * (-0.4f * LeanAngleMath.GRAVITY)
+        val (gLat, gLon) = LeanAngleMath.computeBikeGForces(accel, basis, currentUp)
+        assertEquals(1f, gLat, 0.001f)
+        assertEquals(-0.4f, gLon, 0.001f)
+    }
+
+    @Test
+    fun dampingIsConsistentAcrossSampleRates() {
+        val alpha50 = LeanAngleMath.timeAdjustedAlpha(0.22f, 0.02f)
+        val alpha100 = LeanAngleMath.timeAdjustedAlpha(0.22f, 0.01f)
+        assertEquals(alpha50, 1f - (1f - alpha100) * (1f - alpha100), 0.0001f)
+    }
+
+    @Test
+    fun fusionRejectsMissingGpsAndTransientMotion() {
+        val (missing, activeMissing) = LeanAngleMath.fuseLeanAngle(20f, 40f, 25f, 4f, false, 15f, FusionAlgorithm.CENTRIPETAL_GPS)
+        assertEquals(20f, missing, 0.01f)
+        assertTrue(!activeMissing)
+        val (transient, activeTransient) = LeanAngleMath.fuseLeanAngle(20f, 40f, 25f, 4f, true, 15f, FusionAlgorithm.CENTRIPETAL_GPS, 0f)
+        assertEquals(20f, transient, 0.01f)
+        assertTrue(!activeTransient)
+    }
+
+    @Test
+    fun autoRotationSupportsUpsideDownPortrait() {
+        val basis = LeanAngleMath.buildBikeBasis(Vec3(0f, -1f, 0f), MountOrientation.AUTO, 180)
+        assertEquals(-1f, basis.right.x, 0.001f)
+        assertEquals(0f, LeanAngleMath.computeAttitude(basis.up, basis).leanDeg, 0.001f)
     }
 }

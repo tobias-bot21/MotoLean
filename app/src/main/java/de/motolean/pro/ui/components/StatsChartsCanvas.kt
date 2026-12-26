@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +32,7 @@ import de.motolean.pro.ui.theme.TextMuted
 import de.motolean.pro.ui.theme.TextSecondary
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.hypot
 
 /**
  * Mirrored left vs. right lean angle distribution histogram in 10° buckets:
@@ -143,6 +145,44 @@ fun LeanHistogramCanvas(
  * Interactive telemetry timeline plot showing lean angle (left cyan / right red) over ride time.
  * Supports tap/drag scrubbing to inspect exact lean, speed and G-force at any moment.
  */
+private fun scrubIndexForTime(samples: List<TelemetrySample>, fraction: Float): Int {
+    val target = samples.first().tMs + ((samples.last().tMs - samples.first().tMs) * fraction).toLong()
+    val found = samples.binarySearchBy(target) { it.tMs }
+    if (found >= 0) return found
+    val next = (-found - 1).coerceIn(0, samples.lastIndex)
+    val previous = (next - 1).coerceAtLeast(0)
+    return if (target - samples[previous].tMs <= samples[next].tMs - target) previous else next
+}
+
+/** Preserve extrema within sampling buckets and never draw through paused/missing data. */
+private fun timelineSegments(samples: List<TelemetrySample>): List<List<TelemetrySample>> {
+    if (samples.isEmpty()) return emptyList()
+    val result = mutableListOf<List<TelemetrySample>>()
+    val stride = (samples.size / 300).coerceAtLeast(1)
+    var current = mutableListOf(samples.first())
+    var i = 1
+    while (i < samples.size) {
+        if (samples[i].tMs - samples[i - 1].tMs > 1000L) {
+            result.add(current)
+            current = mutableListOf(samples[i])
+            i++
+            continue
+        }
+        val start = i
+        var low = i
+        var high = i
+        val end = (i + stride).coerceAtMost(samples.size)
+        while (i < end && samples[i].tMs - samples[i - 1].tMs <= 1000L) {
+            if (samples[i].leanDeg < samples[low].leanDeg) low = i
+            if (samples[i].leanDeg > samples[high].leanDeg) high = i
+            i++
+        }
+        listOf(start, low, high, i - 1).distinct().sorted().forEach { current.add(samples[it]) }
+    }
+    result.add(current)
+    return result
+}
+
 @Composable
 fun RideTimelineCanvas(
     samples: List<TelemetrySample>,
@@ -150,6 +190,7 @@ fun RideTimelineCanvas(
     onScrubChange: (Int?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val segments = remember(samples) { timelineSegments(samples) }
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -157,7 +198,7 @@ fun RideTimelineCanvas(
                 detectTapGestures { offset ->
                     if (samples.isNotEmpty()) {
                         val frac = (offset.x / size.width).coerceIn(0f, 1f)
-                        onScrubChange((frac * (samples.size - 1)).roundToInt())
+                        onScrubChange(scrubIndexForTime(samples, frac))
                     }
                 }
             }
@@ -166,7 +207,7 @@ fun RideTimelineCanvas(
                     onHorizontalDrag = { change, _ ->
                         if (samples.isNotEmpty()) {
                             val frac = (change.position.x / size.width).coerceIn(0f, 1f)
-                            onScrubChange((frac * (samples.size - 1)).roundToInt())
+                            onScrubChange(scrubIndexForTime(samples, frac))
                         }
                     }
                 )
@@ -190,34 +231,27 @@ fun RideTimelineCanvas(
 
         if (samples.size < 2) return@Canvas
 
-        // Downsample smoothly for huge rides (> 400 pts)
-        val stride = (samples.size / 300).coerceAtLeast(1)
         val linePath = Path()
         val fillPath = Path()
-        var first = true
-
-        var i = 0
-        while (i < samples.size) {
-            val s = samples[i]
-            val x = (i.toFloat() / (samples.size - 1).coerceAtLeast(1)) * w
-            val y = midY - (s.leanDeg / maxAbs).coerceIn(-1f, 1f) * (h * 0.44f)
-            if (first) {
-                linePath.moveTo(x, y)
-                fillPath.moveTo(x, midY)
-                fillPath.lineTo(x, y)
-                first = false
-            } else {
-                linePath.lineTo(x, y)
-                fillPath.lineTo(x, y)
+        val firstTime = samples.first().tMs
+        val span = (samples.last().tMs - firstTime).coerceAtLeast(1L)
+        fun xAt(t: Long): Float = ((t - firstTime).toDouble() / span).toFloat() * w
+        for (segment in segments) {
+            segment.forEachIndexed { index, sample ->
+                val x = xAt(sample.tMs)
+                val y = midY - (sample.leanDeg / maxAbs).coerceIn(-1f, 1f) * (h * 0.44f)
+                if (index == 0) {
+                    linePath.moveTo(x, y)
+                    fillPath.moveTo(x, midY)
+                    fillPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    fillPath.lineTo(x, y)
+                }
             }
-            i += stride
+            fillPath.lineTo(xAt(segment.last().tMs), midY)
+            fillPath.close()
         }
-        val last = samples.last()
-        val lastY = midY - (last.leanDeg / maxAbs).coerceIn(-1f, 1f) * (h * 0.44f)
-        linePath.lineTo(w, lastY)
-        fillPath.lineTo(w, lastY)
-        fillPath.lineTo(w, midY)
-        fillPath.close()
 
         drawPath(
             path = fillPath,
@@ -235,7 +269,7 @@ fun RideTimelineCanvas(
 
         // Active scrub cursor
         scrubIndex?.coerceIn(0, samples.lastIndex)?.let { idx ->
-            val sx = (idx.toFloat() / (samples.size - 1).coerceAtLeast(1)) * w
+            val sx = xAt(samples[idx].tMs)
             val sy = midY - (samples[idx].leanDeg / maxAbs).coerceIn(-1f, 1f) * (h * 0.44f)
             drawLine(
                 color = PureWhite.copy(alpha = 0.85f),
@@ -285,8 +319,9 @@ fun RideGScatterCanvas(
         var i = 0
         while (i < samples.size) {
             val s = samples[i]
-            val px = c.x + (s.gLat / maxG).coerceIn(-1f, 1f) * r
-            val py = c.y - (s.gLon / maxG).coerceIn(-1f, 1f) * r
+            val scale = r / maxOf(maxG, hypot(s.gLat, s.gLon))
+            val px = c.x + s.gLat * scale
+            val py = c.y - s.gLon * scale
             val col = if (s.gLon < -0.35f) SportRed.copy(alpha = 0.55f) else TelemetryCyan.copy(alpha = 0.5f)
             drawCircle(color = col, radius = 2.5.dp.toPx(), center = Offset(px, py))
             i += stride

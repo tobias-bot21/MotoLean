@@ -166,4 +166,19 @@ class ExportHelperTest {
         assertEquals("t_ms,lean_deg,pitch_deg,speed_kmh,g_lat,g_lon,latitude,longitude,altitude_m,gps_fix", lines[0])
         assertTrue(lines[1].startsWith("0,30.00,2.00,36.00,"))
     }
+
+    @Test
+    fun missingGpsAndAltitudeAreNeverExportedAsValidCoordinates() {
+        val a = TelemetrySample(0, 0f, 0f, 0f, 0f, 0f, 48.0, 8.0, 0.0, true, false, false)
+        val noFix = a.copy(tMs = 100, gpsOk = false)
+        val b = a.copy(tMs = 5_000)
+        val rec = sampleRecord(listOf(a, noFix, b))
+        val csv = ExportHelper.buildCsv(rec).lines()
+        assertTrue(csv[2].endsWith(",,,,0"))
+        val gpx = ExportHelper.buildGpx(rec)
+        assertEquals(2, Regex("<trkseg>").findAll(gpx).count())
+        assertEquals(2, Regex("<trkpt ").findAll(gpx).count())
+        assertFalse(gpx.contains("<ele>"))
+        assertTrue(gpx.contains(".000Z"))
+    }
 }

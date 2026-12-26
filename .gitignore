@@ -13,3 +13,6 @@
 *.keystore
 *.jks
 artifacts/
+
+__pycache__/
+*.pyc
