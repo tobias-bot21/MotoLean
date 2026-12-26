@@ -27,7 +27,7 @@ a="{http://schemas.android.com/apk/res/android}"
 root=ET.parse(sys.argv[1]).getroot()
 app=root.find("application")
 assert root.get("package")=="de.motolean.pro", "Package identity changed"
-assert root.get(a+"versionCode")=="5", "Unexpected release code"
+assert root.get(a+"versionCode")=="6", "Unexpected release code"
 assert root.find("uses-sdk").get(a+"targetSdkVersion")=="36", "Play target API 36 required"
 permissions={p.get(a+"name") for p in root.findall("uses-permission")}
 assert "android.permission.INTERNET" not in permissions, "Unexpected network access"

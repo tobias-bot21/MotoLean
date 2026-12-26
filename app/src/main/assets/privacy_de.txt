@@ -2,7 +2,7 @@ Datenschutzerklärung – MotoLean Pro
 Stand: 26. Dezember 2026
 
 Entwicklerkontakt
-GDEVELOP (MotoLean Pro) • toobizplayz21@gmail.com
+TOVEX Studios (MotoLean Pro) • toobizplayz21@gmail.com
 
 1. Daten auf deinem Gerät
 MotoLean verarbeitet die Sensorwerte deines Geräts (Rotation, Beschleunigung, Neigung), bei erteilter genauer Standortberechtigung auch GPS-Position, Höhe, Geschwindigkeit, Genauigkeit und Zeit. Daraus entstehen Telemetrie, Tourenkarten und Fahrstatistiken. Aufzeichnungen enthalten Messwerte, Zeitstempel und Tourennamen. Kalibrierung und App-Einstellungen werden ebenfalls lokal gespeichert. Simulierte Touren sind als Demo gekennzeichnet.
@@ -11,7 +11,7 @@ MotoLean verarbeitet die Sensorwerte deines Geräts (Rotation, Beschleunigung, N
 Standortdaten werden für Tempo, Strecke und GPS-gestützte Schräglagenschätzung benötigt. Die Standortfreigabe erfolgt freiwillig und kann in den Android-Systemeinstellungen widerrufen werden. Bei sichtbarem Cockpit oder Kalibrierung sowie bei einer aktiven, von dir gestarteten GPS-Fahrt ist Standortverarbeitung möglich. Eine Aufzeichnung mit GPS und aktivierten Benachrichtigungen kann beim App-Wechsel oder gesperrtem Bildschirm weiterlaufen. Die laufende Aufzeichnung ist per Benachrichtigung erkennbar und kann pausiert werden; in der App kannst du sie beenden und speichern. Ohne geeignete Standort- oder Benachrichtigungsfreigabe läuft eine Aufzeichnung nur bei sichtbarer App. Sensor- und Demo-Funktionen sind auch ohne GPS nutzbar.
 
 3. Lokale Verarbeitung
-Diese App-Version enthält keinen eigenen Server, kein Nutzerkonto, keine Werbung, keine Analyse- oder Tracking-SDKs und keine Internetberechtigung. Sie sendet Fahrten nicht automatisch an GDEVELOP oder Dritte. Automatische Android-App-Backups und die App-Datenübertragung sind für den neuen Build deaktiviert bzw. durch Ausschlussregeln unterbunden. Das Verhalten von Systemdiensten und von bereits außerhalb der App angelegten Kopien liegt außerhalb der App.
+Diese App-Version enthält keinen eigenen Server, kein Nutzerkonto, keine Werbung, keine Analyse- oder Tracking-SDKs und keine Internetberechtigung. Sie sendet Fahrten nicht automatisch an TOVEX Studios oder Dritte. Automatische Android-App-Backups und die App-Datenübertragung sind für den neuen Build deaktiviert bzw. durch Ausschlussregeln unterbunden. Das Verhalten von Systemdiensten und von bereits außerhalb der App angelegten Kopien liegt außerhalb der App.
 
 4. Import, Video und Export
 Du kannst ausdrücklich ausgewählte MotoLean-Dateien einlesen und einen Video-Clip über die Android-Dateiauswahl öffnen. Die Tourdaten werden in den App-Speicher importiert. Das Video bleibt am ursprünglichen Speicherort; MotoLean kopiert oder lädt es nicht auf einen eigenen Server. Exporte (CSV, GPX, JSON und SRT) werden als lokale temporäre Dateien angelegt. Beim Teilen bestimmst du die Ziel-App. Dort können Daten nach den Bedingungen dieses Dienstes verarbeitet werden. Exportierte Dateien können genaue Fahrtstrecken enthalten; teile sie nur bewusst.

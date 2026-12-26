@@ -1,11 +1,11 @@
 # MotoLean Pro – Vorbereitung Play Console (geschlossene Beta)
-Stand: 26.12.2026 · de.motolean.pro · Version 1.2.1-beta.1 (Code 5)
+Stand: 26.12.2026 · de.motolean.pro · Version 1.2.1-beta.2 (Code 6)
 
 ## Status und Verantwortlichkeiten
 
 - Nur Test-Track, kein Produktionsrollout vor Straßen- und Gerätevalidierung.
 - Kontoregistrierung, Identität, Entwickler-Darstellung, Verträge und Gebühren muss der Kontoinhaber in der Play Console abschließen.
-- Gewählter Entwicklername: **GDEVELOP**. Vor Verwendung auf Verwechslungsgefahr und Verfügbarkeit prüfen (insbesondere gegenüber ähnlich benannten Drittanbietern); keine Verbindung mit fremden Produkten behaupten.
+- Gewählter Entwicklername: **TOVEX Studios**. Vor Verwendung auf Verwechslungsgefahr und Verfügbarkeit prüfen (insbesondere gegenüber ähnlich benannten Drittanbietern); keine Verbindung mit fremden Produkten behaupten.
 - Supportadresse: toobizplayz21@gmail.com (ausdrücklich zur öffentlichen Verwendung angegeben).
 - Die Datenschutzvorlage beschreibt die Technik; vor Veröffentlichung Betreiberidentität, erforderliche Kontaktdaten (z. B. ladungsfähige Anschrift), Rechtsgrundlagen und konkrete E-Mail-Aufbewahrung anhand der tatsächlichen Verhältnisse vervollständigen und prüfen. Keine privaten Daten im Repository speichern, die nicht zur Veröffentlichung bestimmt sind.
 
