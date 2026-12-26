@@ -1,0 +1,18 @@
+Nutzungshinweise und Bedingungen – MotoLean
+Stand: 26. Dezember 2026 – @STATUS@
+
+Anbieter und Geltung
+@OPERATOR@
+Diese Vorlage beschreibt die aktuelle Beta und die geplante Free/Pro-Funktion. Sie ersetzt nicht die vor einem kommerziellen Start erforderlichen Verbraucherinformationen.
+
+Messwerte und bestimmungsgemäße Nutzung
+MotoLean dient der nachträglichen Auswertung und der Anzeige geschätzter Telemetrie. Messwerte können durch Sensorqualität, Montage, Kalibrierung, GPS-Empfang und Fahrbedingungen erheblich abweichen. Die App ist kein geprüftes Fahrassistenz-, Traktionskontroll- oder Sicherheitssystem. Anzeigen und Warnungen sagen nicht voraus, wie viel Grip verfügbar ist oder welche Schräglage sicher ist. Straßenverkehrsregeln und sichere Fahrweise haben Vorrang. Einstellungen und Bedienung ausschließlich im sicheren Stand; das Gerät muss sicher befestigt sein.
+
+Beta, Free und Pro
+Die Offline-Beta ist ohne Kauf nutzbar. Die Debug-Vorschau simuliert eine kostenlose Version mit Testwerbefläche sowie Pro als einmalige Freischaltung. Der separate Play-SDK-Testbuild nutzt Testanzeigen und gegebenenfalls ausdrücklich konfigurierte Google-Play-Lizenztests; die simulierten 4,99 € sind kein verbindliches Verkaufsangebot. Eine kommerzielle Veröffentlichung, tatsächliche Preise, Funktionsumfang und die Wiederherstellung eines Kaufs werden vor dem Start verbindlich beschrieben. Gesetzliche Gewährleistungs- und Verbraucherrechte bleiben unberührt.
+
+Daten und Kompatibilität
+Touren werden lokal gespeichert. Sichere wichtige Aufzeichnungen selbst über die Exportfunktion; eine Löschung oder Deinstallation kann sie dauerhaft entfernen. Die Datenschutzerklärung beschreibt die Verarbeitung. Eine lückenlose Messung auf jedem Android-Gerät kann nicht zugesichert werden.
+
+Support und Verbraucherrechte
+Fragen und Fehlerberichte: @EMAIL@. Bei einem späteren echten Kauf gelten die gesetzlich erforderlichen Kauf- und Verbraucherinformationen sowie der angezeigte Google-Play-Kaufdialog. Gesetzliche Ansprüche, insbesondere bei Mängeln, und gesetzliche Widerrufs- oder Erstattungsrechte bleiben unberührt. Es werden keine gesetzlichen Haftungsansprüche ausgeschlossen.

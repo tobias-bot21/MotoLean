@@ -7,9 +7,12 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Test & Build Android APK
+    name: Test & Build Android APK and release AAB
     runs-on: ubuntu-latest
 
     steps:
@@ -22,30 +25,158 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Android SDK einrichten
+      - name: Android SDK 36 einrichten
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
 
-      - name: Gradle 8.10.2 einrichten
+      - name: Gradle 8.11.1 einrichten
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
 
-      - name: Unit-Tests (3D-Sensormathematik & Kalibrierung) ausfuehren
-        run: gradle testDebugUnitTest --no-daemon --stacktrace
+      - name: Unit-Tests, Release-Lint und Builds
+        run: gradle testDebugUnitTest lintRelease assembleDebug bundleRelease --no-daemon --stacktrace
 
-      - name: Debug-APK kompilieren
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: APK fuer Upload bereitstellen
+      - name: Release-AAB und Manifest prüfen
+        shell: bash
         run: |
+          set -euo pipefail
+          bundle=app/build/outputs/bundle/release/app-release.aab
+          unzip -tq "$bundle"
+          manifest=$(find app/build/intermediates/merged_manifests/release -name AndroidManifest.xml -print -quit)
+          test -f "$manifest"
+          python scripts/verify_release.py "$manifest" "$bundle"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  /tmp/bundletool.jar" | sha256sum -c
+          java -jar /tmp/bundletool.jar validate --bundle="$bundle"
+          java -jar /tmp/bundletool.jar dump config --bundle="$bundle" | tee /tmp/motolean-bundle-config.json
+          grep -q "PAGE_ALIGNMENT_16K" /tmp/motolean-bundle-config.json
+          echo "16 KB AAB configuration and APK ZIP alignment verified"
           mkdir -p artifacts
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/MotoLeanPro-debug.apk
+          cp "$bundle" artifacts/MotoLeanPro-release-unsigned.aab
+          (cd artifacts && sha256sum MotoLeanPro-release-unsigned.aab > SHA256SUMS.txt)
 
-      - name: MotoLeanPro APK als Artifact hochladen
+
+      - name: Store-Unterlagen erstellen
+        run: |
+          python -m pip install Pillow
+          python scripts/generate_play_materials.py --check-policy
+          cp -r playstore artifacts/store-media/
+          cp -r docs artifacts/store-media/website-preview
+
+      - name: Test-APK hochladen
         uses: actions/upload-artifact@v4
         with:
           name: MotoLeanPro-APK
           path: artifacts/MotoLeanPro-debug.apk
+          retention-days: 30
+
+      - name: Unsigniertes Release AAB hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLeanPro-PlayStore-AAB-UNSIGNED
+          path: |
+            artifacts/MotoLeanPro-release-unsigned.aab
+            artifacts/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Store-Grafiken und Vorlagen hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLeanPro-PlayStore-Unterlagen
+          path: artifacts/store-media/
+          retention-days: 30
+
+  play-test:
+    name: Isolierter Play Billing / Ads SDK Testbuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK 36 einrichten
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Gradle 8.11.1 einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: SDK-Testbundle kompilieren und Lint
+        run: |
+          gradle lintPlay bundlePlay --no-daemon --stacktrace || {
+            test ! -f app/build/reports/lint-results-play.txt || cat app/build/reports/lint-results-play.txt
+            exit 1
+          }
+
+      - name: Play-Testbundle prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  /tmp/bundletool.jar" | sha256sum -c
+          playbundle=app/build/outputs/bundle/play/app-play.aab
+          playmanifest=$(find app/build/intermediates/merged_manifests/play -name AndroidManifest.xml -print -quit)
+          test -f "$playmanifest"
+          python scripts/verify_release.py "$playmanifest" "$playbundle" --play-test
+          java -jar /tmp/bundletool.jar validate --bundle="$playbundle"
+          java -jar /tmp/bundletool.jar dump config --bundle="$playbundle" | grep PAGE_ALIGNMENT_16K
+          cp "$playbundle" artifacts/MotoLean-PlayTest-UNSIGNED.aab
+
+      - name: Separates Play-SDK-Testbundle (keine echten Käufe) hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLean-PlayTest-AAB-UNSIGNED
+          path: artifacts/MotoLean-PlayTest-UNSIGNED.aab
+          retention-days: 30
+
+
+  screenshots:
+    name: Android 16 demo screenshots (emulator)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: MotoLeanPro-APK
+          path: artifacts/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run actual app
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: adb install artifacts/MotoLeanPro-debug.apk && python scripts/capture_store_screens.py
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLeanPro-PlayStore-Screenshots
+          path: artifacts/store-screenshots/
+          if-no-files-found: warn
           retention-days: 30

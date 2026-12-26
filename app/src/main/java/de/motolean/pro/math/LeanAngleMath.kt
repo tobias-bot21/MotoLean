@@ -8,7 +8,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.pow
 
 /**
  * Gimbal-lock-free 3D frame math specifically designed for a motorcycle smartphone mount
@@ -76,7 +76,9 @@ object LeanAngleMath {
         }
 
         // Approximate phone axis pointing toward the motorcycle's right side
-        val rawRightHint = when (resolvedOrientation) {
+        val rawRightHint = if (mountOrientation == MountOrientation.AUTO && displayRotationDeg == 180) {
+            Vec3(-1f, 0f, 0f)
+        } else when (resolvedOrientation) {
             MountOrientation.PORTRAIT, MountOrientation.AUTO -> Vec3(1f, 0f, 0f)
             // ROTATION_90: top of phone points left, bottom points right -> right = -Y
             MountOrientation.LANDSCAPE_LEFT -> Vec3(0f, -1f, 0f)
@@ -112,63 +114,58 @@ object LeanAngleMath {
     }
 
     /**
-     * Computes motorcycle lean (roll) and pitch relative to the calibrated upright basis.
-     * Uses hypot(u, f) for roll denominator so wheelies/hills do not artificially inflate lean angle.
+     * Roll about the motorcycle's longitudinal axis, after pitch about the horizontal
+     * lateral axis. For roll phi and pitch theta, gravity in bike coordinates is
+     * (-sin(phi)*cos(theta), sin(theta), cos(phi)*cos(theta)).
+     * At a vertical forward axis roll is unobservable; return a bounded estimate.
      */
     fun computeAttitude(currentUpDev: Vec3, basis: BikeBasis): AttitudeResult {
         val uDev = currentUpDev.normalized()
         val ur = uDev.dot(basis.right)
         val uf = uDev.dot(basis.forward)
         val uu = uDev.dot(basis.up)
-
-        // When leaning RIGHT by +phi, world UP moves LEFT in bike frame -> ur = -sin(phi)
-        val rollDenom = hypot(uu.toDouble(), uf.toDouble()).toFloat()
-        val signedRollDenom = if (uu >= 0f) rollDenom else -rollDenom
-        val leanDeg = atan2(-ur, signedRollDenom) * RAD_TO_DEG
-
-        // When pitching NOSE UP (wheelie) by +theta, world UP tilts FORWARD in bike frame -> uf = +sin(theta)
-        val pitchDenom = hypot(uu.toDouble(), ur.toDouble()).toFloat()
-        val signedPitchDenom = if (uu >= 0f) pitchDenom else -pitchDenom
-        val pitchDeg = atan2(uf, signedPitchDenom) * RAD_TO_DEG
-
-        return AttitudeResult(
-            leanDeg = leanDeg.coerceIn(-89f, 89f),
-            pitchDeg = pitchDeg.coerceIn(-89f, 89f)
-        )
+        val lean = atan2(-ur, uu) * RAD_TO_DEG
+        val pitch = atan2(uf, hypot(uu, ur)) * RAD_TO_DEG
+        return AttitudeResult(lean.coerceIn(-89f, 89f), pitch.coerceIn(-89f, 89f))
     }
 
     /**
-     * Computes motorcycle lean angle purely from forward speed v (m/s) and gyroscope angular
-     * velocity vector (rad/s) in device coordinates. Immune to accelerometer centrifugal bias
-     * in long sweeping corners.
+     * Heading rate of the horizontal projection of the bike's forward axis.
+     * Positive = right. Excludes rotation about the longitudinal axis (roll)
+     * and does not mistake a pure pitch rate for a turn.
+     */
+    fun computeSignedTurnRateRadSec(
+        gyroDevRadSec: Vec3,
+        basis: BikeBasis,
+        currentUpDev: Vec3 = basis.up
+    ): Float {
+        val up = currentUpDev.normalized()
+        val forward = basis.forward
+        val verticalForward = forward.dot(up)
+        val horizontalSquared = 1f - verticalForward * verticalForward
+        if (horizontalSquared < 0.1f) return 0f // heading ill-defined near vertical
+        return -(gyroDevRadSec.dot(up) - gyroDevRadSec.dot(forward) * verticalForward) / horizontalSquared
+    }
+
+    /**
+     * Equilibrium lean estimate, not the actual chassis angle during countersteering,
+     * rider body movement, road banking or other transient maneuvers.
      */
     fun computeCentripetalLeanDeg(
         speedMs: Float,
         gyroDevRadSec: Vec3,
-        basis: BikeBasis
+        basis: BikeBasis,
+        currentUpDev: Vec3 = basis.up
     ): Float {
-        if (speedMs < 1.0f) return 0f
-        val omegaUp = gyroDevRadSec.dot(basis.up)
-        val omegaRight = gyroDevRadSec.dot(basis.right)
-        // Total turn rate magnitude around horizontal turn axis (projected into bike u-r plane)
-        val omegaMag = sqrt(omegaUp * omegaUp + omegaRight * omegaRight)
-        // Turning RIGHT creates negative angular velocity around +up (right-hand rule)
-        val signedOmegaRight = if (omegaUp <= 0f) omegaMag else -omegaMag
-        // Deadband tiny gyro jitter below 0.015 rad/s (~0.8 deg/s)
-        val cleanOmega = if (abs(signedOmegaRight) < 0.012f) 0f else signedOmegaRight
-        val leanRad = atan2(speedMs * cleanOmega, GRAVITY)
-        return (leanRad * RAD_TO_DEG).coerceIn(-70f, 70f)
+        if (!speedMs.isFinite() || speedMs < 1f) return 0f
+        val omega = computeSignedTurnRateRadSec(gyroDevRadSec, basis, currentUpDev)
+        if (!omega.isFinite() || abs(omega) < 0.012f) return 0f
+        return (atan2(speedMs * omega, GRAVITY) * RAD_TO_DEG).coerceIn(-70f, 70f)
     }
 
-    /**
-     * Returns signed turn rate (rad/s) around world vertical axis (+ = turning RIGHT).
-     */
-    fun computeSignedTurnRateRadSec(gyroDevRadSec: Vec3, basis: BikeBasis): Float {
-        val omegaUp = gyroDevRadSec.dot(basis.up)
-        val omegaRight = gyroDevRadSec.dot(basis.right)
-        val omegaMag = sqrt(omegaUp * omegaUp + omegaRight * omegaRight)
-        return if (omegaUp <= 0f) omegaMag else -omegaMag
-    }
+    /** Keep damping approximately constant when switching sample rate (50 Hz reference). */
+    fun timeAdjustedAlpha(alphaAt50Hz: Float, dtSeconds: Float): Float =
+        1f - (1f - alphaAt50Hz.coerceIn(0.05f, 0.8f)).pow((dtSeconds * 50f).coerceIn(0.05f, 25f))
 
     /**
      * Blends sensor-vector lean with GPS-compensated centripetal lean depending on algorithm
@@ -181,10 +178,11 @@ object LeanAngleMath {
         gpsAccuracyM: Float,
         hasGpsFix: Boolean,
         minSpeedKmh: Float,
-        algorithm: FusionAlgorithm
+        algorithm: FusionAlgorithm,
+        steadyTurnWeight: Float = 1f
     ): Pair<Float, Boolean> {
         val speedKmh = speedMs * 3.6f
-        val gpsUsable = hasGpsFix && gpsAccuracyM in 0.1f..22f && speedKmh >= minSpeedKmh
+        val gpsUsable = hasGpsFix && speedMs.isFinite() && centripetalLeanDeg.isFinite() && gpsAccuracyM in 0.1f..22f && speedKmh >= minSpeedKmh
         if (!gpsUsable || algorithm == FusionAlgorithm.SENSOR_ONLY) {
             return sensorLeanDeg to false
         }
@@ -196,7 +194,7 @@ object LeanAngleMath {
             FusionAlgorithm.CENTRIPETAL_GPS -> 0.94f
             FusionAlgorithm.SENSOR_ONLY -> 0f
         }
-        val weight = (maxWeight * speedFactor * accPenalty).coerceIn(0f, 0.95f)
+        val weight = (maxWeight * speedFactor * accPenalty * steadyTurnWeight.coerceIn(0f, 1f)).coerceIn(0f, 0.95f)
         val fused = sensorLeanDeg * (1f - weight) + centripetalLeanDeg * weight
         return fused to (weight > 0.05f)
     }
@@ -213,12 +211,17 @@ object LeanAngleMath {
     }
 
     /**
-     * Converts linear acceleration vector (m/s², gravity removed) in device frame
-     * to lateral (right +) and longitudinal (forward +) G-force components.
+     * Projects gravity-removed acceleration into a horizontal heading frame.
+     * Projecting onto the tilted chassis instead underestimates cornering G.
      */
-    fun computeBikeGForces(linearAccelDev: Vec3, basis: BikeBasis): Pair<Float, Float> {
-        val gLat = linearAccelDev.dot(basis.right) / GRAVITY
-        val gLon = linearAccelDev.dot(basis.forward) / GRAVITY
+    fun computeBikeGForces(linearAccelDev: Vec3, basis: BikeBasis, currentUpDev: Vec3 = basis.up): Pair<Float, Float> {
+        val up = currentUpDev.normalized()
+        val horizontalForward = basis.forward - up * basis.forward.dot(up)
+        if (horizontalForward.length() < 0.15f) return 0f to 0f
+        val forward = horizontalForward.normalized()
+        val right = forward.cross(up).normalized()
+        val gLat = linearAccelDev.dot(right) / GRAVITY
+        val gLon = linearAccelDev.dot(forward) / GRAVITY
         return gLat.coerceIn(-2.5f, 2.5f) to gLon.coerceIn(-2.5f, 2.5f)
     }
 

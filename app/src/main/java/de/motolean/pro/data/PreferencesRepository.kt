@@ -20,7 +20,8 @@ class PreferencesRepository(context: Context) {
         val orient = runCatching { MountOrientation.valueOf(orientName ?: "") }
             .getOrDefault(MountOrientation.PORTRAIT)
         return CalibrationData(
-            isCalibrated = prefs.getBoolean("cal_done", false),
+            isCalibrated = prefs.getBoolean("cal_done", false) &&
+                (orient != MountOrientation.AUTO || prefs.contains("cal_display_rotation")),
             upX = prefs.getFloat("cal_ux", 0f),
             upY = prefs.getFloat("cal_uy", 0.7071068f),
             upZ = prefs.getFloat("cal_uz", 0.7071068f),
@@ -29,7 +30,8 @@ class PreferencesRepository(context: Context) {
             rollTrimDeg = prefs.getFloat("cal_roll_trim", 0f),
             pitchTrimDeg = prefs.getFloat("cal_pitch_trim", 0f),
             yawOffsetDeg = prefs.getFloat("cal_yaw_offset", 0f),
-            calibratedAtMillis = prefs.getLong("cal_time", 0L)
+            calibratedAtMillis = prefs.getLong("cal_time", 0L),
+            calibratedDisplayRotationDeg = prefs.getInt("cal_display_rotation", 0)
         )
     }
 
@@ -45,6 +47,7 @@ class PreferencesRepository(context: Context) {
             .putFloat("cal_pitch_trim", cal.pitchTrimDeg)
             .putFloat("cal_yaw_offset", cal.yawOffsetDeg)
             .putLong("cal_time", cal.calibratedAtMillis)
+            .putInt("cal_display_rotation", cal.calibratedDisplayRotationDeg)
             .apply()
     }
 

@@ -28,7 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -36,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.motolean.pro.BuildConfig
+import de.motolean.pro.monetization.Membership
+import de.motolean.pro.monetization.ProFeature
 import de.motolean.pro.model.AppSettings
 import de.motolean.pro.model.CockpitWidgetMode
 import de.motolean.pro.model.FusionAlgorithm
@@ -62,9 +66,14 @@ fun SettingsScreen(
     rideCount: Int,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onDeleteAllRides: () -> Unit,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    membership: Membership,
+    onUpgrade: () -> Unit,
+    membershipPanel: @Composable () -> Unit
 ) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var legalPage by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -73,11 +82,17 @@ fun SettingsScreen(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Einstellungen",
-            style = MaterialTheme.typography.headlineMedium,
-            color = PureWhite
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Einstellungen", style = MaterialTheme.typography.headlineMedium,
+                color = PureWhite, modifier = Modifier.weight(1f))
+            TextButton(onClick = { legalPage = LegalPage.MENU.name }) { Text("Rechtliches") }
+        }
+
+        membershipPanel()
 
         // Sensor & Physics Engine
         SectionHeader("Sensoren & Physik-Engine")
@@ -216,9 +231,12 @@ fun SettingsScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CockpitWidgetMode.entries.forEach { mode ->
                     SelectablePill(
-                        text = mode.label,
-                        selected = settings.cockpitWidgetMode == mode,
-                        onClick = { onUpdateSettings { it.copy(cockpitWidgetMode = mode) } },
+                        text = if (mode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) "${mode.label} · Pro" else mode.label,
+                        selected = (if (settings.cockpitWidgetMode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) CockpitWidgetMode.LIVE_GRAPH else settings.cockpitWidgetMode) == mode,
+                        onClick = {
+                            if (mode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) onUpgrade()
+                            else onUpdateSettings { it.copy(cockpitWidgetMode = mode) }
+                        },
                         modifier = Modifier.weight(1f),
                         accentColor = TelemetryCyan
                     )
@@ -331,9 +349,21 @@ fun SettingsScreen(
             }
         }
 
+        SectionHeader("Datenschutz & Berechtigungen")
+        TelemetryCard {
+            Text("Fahrdaten werden auf diesem Gerät verarbeitet. GPS und Benachrichtigungen kannst du jederzeit in Android ändern.", color = TextSecondary, fontSize = 12.sp)
+            OutlinedButton(onClick = { legalPage = LegalPage.PRIVACY.name }, modifier = Modifier.fillMaxWidth()) {
+                Text("Datenschutzerklärung")
+            }
+            OutlinedButton(onClick = {
+                val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", context.packageName, null))
+                runCatching { context.startActivity(intent) }.onFailure { onShowToast("Systemeinstellungen nicht verfügbar.") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Android-Berechtigungen öffnen") }
+        }
         // App Info
         TelemetryCard {
-            Text("MotoLean Pro v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, color = PureWhite, fontSize = 13.5.sp)
+            Text("MotoLean v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, color = PureWhite, fontSize = 13.5.sp)
             Text(
                 "Nativer Kotlin-Schräglagenmesser • Quad-Lock Gabelbrücken-Optimierung • 3D-Rotation-Vector + GPS-Zentripetal-Fusion",
                 fontSize = 11.5.sp,
@@ -342,12 +372,21 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Hinweis: Nutzung auf eigene Verantwortung. Während der Fahrt keine Bedienung am Smartphone vornehmen.",
+                "Messwerte und Warnschwellen sind Schätzungen, keine Grip- oder Sicherheitsgrenze. Nicht während der Fahrt bedienen.",
                 fontSize = 10.5.sp,
                 color = TextMuted
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
+    }
+
+    legalPage?.let { selected ->
+        LegalDialog(
+            page = LegalPage.valueOf(selected),
+            onSelect = { legalPage = it.name },
+            onDismiss = { legalPage = null },
+            onShowToast = onShowToast
+        )
     }
 
     if (confirmDeleteAll) {
