@@ -130,12 +130,13 @@ fun StatsScreen(
         }
 
         // Overall aggregate summary across all rides
-        val allMaxLeft = summaries.maxOfOrNull { it.maxLeftDeg } ?: 0f
-        val allMaxRight = summaries.maxOfOrNull { it.maxRightDeg } ?: 0f
-        val totalDist = summaries.sumOf { it.distanceMeters }
-        val totalCorners = summaries.sumOf { it.leftCorners + it.rightCorners }
+        val realRides = summaries.filterNot { it.isSample }
+        val allMaxLeft = realRides.maxOfOrNull { it.maxLeftDeg } ?: 0f
+        val allMaxRight = realRides.maxOfOrNull { it.maxRightDeg } ?: 0f
+        val totalDist = realRides.sumOf { it.distanceMeters }
+        val totalCorners = realRides.sumOf { it.leftCorners + it.rightCorners }
 
-        SectionHeader("Gesamt-Bilanz (${summaries.size} Fahrten)")
+        SectionHeader("Gesamt-Bilanz (${realRides.size} echte Fahrten)")
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricMiniBox("Max L", FormatUtils.formatDeg(allMaxLeft, settings.showDecimals), TelemetryCyan, modifier = Modifier.weight(1f))
             MetricMiniBox("Max R", FormatUtils.formatDeg(allMaxRight, settings.showDecimals), SportRed, modifier = Modifier.weight(1f))
@@ -245,7 +246,7 @@ fun StatsScreen(
                 TelemetryCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("ZEITVERLAUF (ZIEHEN ZUM INSPEKTIEREN)", style = MaterialTheme.typography.labelSmall, color = TelemetryCyan)
-                        Text(FormatUtils.formatDuration(s.durationMs), fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextMuted)
+                        Text(FormatUtils.formatDuration(ride.samples.last().tMs), fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = TextMuted)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     RideTimelineCanvas(
@@ -277,7 +278,7 @@ fun StatsScreen(
                                 color = if (activeSample.leanDeg < 0) TelemetryCyan else SportRed
                             )
                             Text(
-                                "${FormatUtils.formatSpeed(activeSample.speedMs, settings.speedUnit.factorFromMs)} ${settings.speedUnit.label}",
+                                if (activeSample.speedOk) "${FormatUtils.formatSpeed(activeSample.speedMs, settings.speedUnit.factorFromMs)} ${settings.speedUnit.label}" else "GPS –",
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = PureWhite

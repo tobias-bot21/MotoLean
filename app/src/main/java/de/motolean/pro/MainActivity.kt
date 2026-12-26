@@ -2,6 +2,10 @@ package de.motolean.pro
 
 import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import android.content.res.Configuration
+import android.view.Surface
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -12,7 +16,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,14 +55,13 @@ import de.motolean.pro.ui.theme.TextPrimary
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    private val viewModel: MainViewModel get() = (application as MotoLeanApp).telemetryModel
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        viewModel.onLocationPermissionResult(fine || coarse)
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        viewModel.onLocationPermissionResult(fine)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,7 +71,11 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        requestRuntimePermissionsIfNeeded()
+        val permissionPrefs = getSharedPreferences("runtime_permission_prompt", MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("asked", false)) {
+            permissionPrefs.edit().putBoolean("asked", true).apply()
+            requestRuntimePermissionsIfNeeded()
+        }
 
         setContent {
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
@@ -223,6 +229,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        updateMountDisplayRotation()
+        viewModel.onActivityVisibilityChanged(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateMountDisplayRotation()
+        viewModel.refreshLocationPermission()
+    }
+
+    override fun onStop() {
+        viewModel.onActivityVisibilityChanged(false)
+        super.onStop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateMountDisplayRotation()
+    }
+
+    private fun updateMountDisplayRotation() {
+        @Suppress("DEPRECATION")
+        val rotation = windowManager.defaultDisplay.rotation
+        viewModel.setDisplayRotation(when (rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        })
+    }
+
     private fun requestRuntimePermissionsIfNeeded() {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -231,6 +270,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        permissionLauncher.launch(perms.toTypedArray())
+        val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        val request = if (Manifest.permission.ACCESS_FINE_LOCATION in missing) (missing + Manifest.permission.ACCESS_COARSE_LOCATION).distinct() else missing
+        if (request.isNotEmpty()) permissionLauncher.launch(request.toTypedArray())
+        else viewModel.refreshLocationPermission()
     }
 }

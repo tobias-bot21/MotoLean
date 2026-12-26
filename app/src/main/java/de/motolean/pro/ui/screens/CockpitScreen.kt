@@ -128,8 +128,15 @@ fun CockpitScreen(
                     )
                 } else {
                     StatusPill(
-                        text = if (settings.demoModeEnabled) "DEMO" else "LIVE",
-                        color = if (settings.demoModeEnabled) WarnAmber else GripGreen,
+                        text = when {
+                            settings.demoModeEnabled -> "DEMO"
+                            !telemetry.hasValidAttitude -> "SENSOR?"
+                            telemetry.activeSensorName.startsWith("ACCELEROMETER") -> "STAND"
+                            !calibration.isCalibrated -> "NULL?"
+                            else -> "LIVE"
+                        },
+                        color = if (!settings.demoModeEnabled && telemetry.hasValidAttitude && calibration.isCalibrated &&
+                            !telemetry.activeSensorName.startsWith("ACCELEROMETER")) GripGreen else WarnAmber,
                         onClick = onToggleDemo
                     )
                 }
@@ -210,6 +217,11 @@ fun CockpitScreen(
             }
         }
 
+        if (!settings.demoModeEnabled && (!telemetry.hasValidAttitude || telemetry.activeSensorName.startsWith("ACCELEROMETER"))) {
+            Text("Keine verlässliche 3D-Fahrtmessung verfügbar. Werte nicht für Fahrentscheidungen nutzen.",
+                fontSize = 12.sp, color = WarnAmber)
+        }
+
         // Main Semicircular Motorsport Lean Gauge
         TelemetryCard(
             borderColor = when {
@@ -244,7 +256,7 @@ fun CockpitScreen(
         ) {
             MetricMiniBox(
                 label = "Speed",
-                value = FormatUtils.formatSpeed(telemetry.speedMs, settings.speedUnit.factorFromMs),
+                value = if (telemetry.hasGpsSpeed || settings.demoModeEnabled) FormatUtils.formatSpeed(telemetry.speedMs, settings.speedUnit.factorFromMs) else "–",
                 unit = settings.speedUnit.label,
                 accentColor = if (telemetry.hasGpsFix || settings.demoModeEnabled) PureWhite else TextMuted,
                 modifier = Modifier.weight(1f)
@@ -253,11 +265,7 @@ fun CockpitScreen(
                 label = "Total G",
                 value = FormatUtils.formatG(telemetry.gTotal),
                 unit = "G",
-                accentColor = when {
-                    telemetry.gTotal >= 1.1f -> SportRed
-                    telemetry.gTotal >= 0.8f -> WarnAmber
-                    else -> GripGreen
-                },
+                accentColor = TelemetryCyan,
                 modifier = Modifier.weight(1f)
             )
             MetricMiniBox(
@@ -309,10 +317,11 @@ fun CockpitScreen(
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Text(
-                                text = "KAMM'SCHER KREIS",
+                                text = "G-KRAFT-DIAGRAMM",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TelemetryCyan
                             )
+                            Text("Keine Anzeige der Haftungsreserve", fontSize = 10.sp, color = TextMuted)
                             PeakLine("Quer Max", "${FormatUtils.formatG(telemetry.peakLatG)} G", TelemetryCyan)
                             PeakLine("Bremsen Max", "${FormatUtils.formatG(telemetry.peakBrakeG)} G", SportRed)
                             PeakLine("Gas Max", "${FormatUtils.formatG(telemetry.peakAccelG)} G", GripGreen)

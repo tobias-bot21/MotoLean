@@ -18,13 +18,14 @@ object ExportHelper {
 
     private const val GRAVITY_MS2 = 9.80665f
 
-    fun shareRide(context: Context, record: RideRecord, format: ExportFormat): Boolean {
+    fun prepareShare(context: Context, record: RideRecord, format: ExportFormat): Intent? {
         return runCatching {
             val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
             val safeName = record.summary.name
                 .replace(Regex("[^A-Za-z0-9_-]"), "_")
                 .take(40)
-            val file = File(exportDir, "MotoLean_${safeName}${format.fileSuffix}.${format.extension}")
+            val suffix = record.summary.id.replace(Regex("[^A-Za-z0-9_-]"), "_").take(12)
+            val file = File(exportDir, "MotoLean_${safeName}_${suffix}${format.fileSuffix}.${format.extension}")
             val content = when (format) {
                 ExportFormat.CSV -> buildCsv(record)
                 ExportFormat.TELEMETRY_OVERLAY -> buildTelemetryOverlayCsv(record)
@@ -44,33 +45,25 @@ object ExportHelper {
                 putExtra(Intent.EXTRA_SUBJECT, "MotoLean Pro Export (${format.shortLabel}): ${record.summary.name}")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val chooser = Intent.createChooser(sendIntent, "Tour exportieren (${format.label})")
+            Intent.createChooser(sendIntent, "Tour exportieren (${format.label})")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(chooser)
-            true
-        }.getOrDefault(false)
+        }.getOrNull()
     }
 
     internal fun buildCsv(record: RideRecord): String {
         val sb = StringBuilder()
         sb.append("t_ms,lean_deg,pitch_deg,speed_kmh,g_lat,g_lon,latitude,longitude,altitude_m,gps_fix\n")
         for (s in record.samples) {
-            sb.append(
-                String.format(
-                    Locale.US,
-                    "%d,%.2f,%.2f,%.2f,%.3f,%.3f,%.6f,%.6f,%.1f,%d\n",
-                    s.tMs,
-                    clean(s.leanDeg),
-                    clean(s.pitchDeg),
-                    clean(s.speedMs * 3.6f),
-                    clean(s.gLat),
-                    clean(s.gLon),
-                    clean(s.lat),
-                    clean(s.lon),
-                    clean(s.alt),
-                    if (s.gpsOk) 1 else 0
-                )
-            )
+            val gps = validPosition(s)
+            sb.append(String.format(Locale.US, "%d,%.2f,%.2f,%s,%.3f,%.3f,%s,%s,%s,%d\n",
+                s.tMs, clean(s.leanDeg), clean(s.pitchDeg),
+                if (s.speedOk) String.format(Locale.US, "%.2f", clean(s.speedMs * 3.6f)) else "",
+                clean(s.gLat), clean(s.gLon),
+                if (gps) String.format(Locale.US, "%.6f", s.lat) else "",
+                if (gps) String.format(Locale.US, "%.6f", s.lon) else "",
+                if (gps && s.altitudeOk && s.alt.isFinite()) String.format(Locale.US, "%.1f", s.alt) else "",
+                if (gps) 1 else 0
+            ))
         }
         return sb.toString()
     }
@@ -100,11 +93,11 @@ object ExportHelper {
             if (utcMs == lastUtcMs) continue
             lastUtcMs = utcMs
 
-            val hasValidGps = s.gpsOk && s.lat.isFinite() && s.lon.isFinite()
+            val hasValidGps = validPosition(s)
             val latStr = if (hasValidGps) String.format(Locale.US, "%.6f", clean(s.lat)) else ""
             val lonStr = if (hasValidGps) String.format(Locale.US, "%.6f", clean(s.lon)) else ""
-            val altStr = if (hasValidGps && s.alt.isFinite()) String.format(Locale.US, "%.1f", clean(s.alt)) else ""
-            val speedStr = if (hasValidGps && s.speedMs.isFinite()) {
+            val altStr = if (hasValidGps && s.altitudeOk && s.alt.isFinite()) String.format(Locale.US, "%.1f", clean(s.alt)) else ""
+            val speedStr = if (s.speedOk && s.speedMs.isFinite()) {
                 String.format(Locale.US, "%.3f", clean(s.speedMs.coerceAtLeast(0f)))
             } else {
                 ""
@@ -133,35 +126,38 @@ object ExportHelper {
         return sb.toString()
     }
 
-    private fun buildGpx(record: RideRecord): String {
-        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+    internal fun buildGpx(record: RideRecord): String {
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         val sb = StringBuilder()
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
         sb.append("<gpx version=\"1.1\" creator=\"MotoLean Pro Android\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
-        sb.append("  <trk>\n")
-        sb.append("    <name>${escapeXml(record.summary.name)}</name>\n")
-        sb.append("    <trkseg>\n")
-        for (s in record.samples) {
-            if (!s.gpsOk) continue
+        sb.append("  <trk>\n    <name>${escapeXml(record.summary.name)}</name>\n")
+        var segmentOpen = false
+        var lastTime: Long? = null
+        for (s in record.samples.sortedBy { it.tMs }) {
+            if (!validPosition(s) || (lastTime != null && s.tMs - lastTime!! > 1000L)) {
+                if (segmentOpen) sb.append("    </trkseg>\n")
+                segmentOpen = false
+            }
+            if (!validPosition(s)) { lastTime = null; continue }
+            if (lastTime == s.tMs) continue
+            if (!segmentOpen) {
+                sb.append("    <trkseg>\n")
+                segmentOpen = true
+            }
             val ts = iso.format(Date(record.summary.startedAtMs + s.tMs))
-            sb.append(
-                String.format(
-                    Locale.US,
-                    "      <trkpt lat=\"%.6f\" lon=\"%.6f\"><ele>%.1f</ele><time>%s</time><desc>lean=%.1f speed=%.1f</desc></trkpt>\n",
-                    clean(s.lat),
-                    clean(s.lon),
-                    clean(s.alt),
-                    ts,
-                    clean(s.leanDeg),
-                    clean(s.speedMs * 3.6f)
-                )
-            )
+            val elevation = if (s.altitudeOk && s.alt.isFinite())
+                String.format(Locale.US, "<ele>%.1f</ele>", s.alt) else ""
+            val speed = if (s.speedOk) String.format(Locale.US, " speed=%.1f", clean(s.speedMs * 3.6f)) else ""
+            sb.append(String.format(Locale.US,
+                "      <trkpt lat=\"%.6f\" lon=\"%.6f\">%s<time>%s</time><desc>lean=%.1f%s</desc></trkpt>\n",
+                s.lat, s.lon, elevation, ts, clean(s.leanDeg), speed))
+            lastTime = s.tMs
         }
-        sb.append("    </trkseg>\n")
-        sb.append("  </trk>\n")
-        sb.append("</gpx>\n")
+        if (segmentOpen) sb.append("    </trkseg>\n")
+        sb.append("  </trk>\n</gpx>\n")
         return sb.toString()
     }
 
@@ -186,18 +182,23 @@ object ExportHelper {
                     .put("tMs", s.tMs)
                     .put("leanDeg", clean(s.leanDeg).toDouble())
                     .put("pitchDeg", clean(s.pitchDeg).toDouble())
-                    .put("speedKmh", clean(s.speedMs * 3.6f).toDouble())
+                    .put("speedKmh", if (s.speedOk) clean(s.speedMs * 3.6f).toDouble() else JSONObject.NULL)
                     .put("gLat", clean(s.gLat).toDouble())
                     .put("gLon", clean(s.gLon).toDouble())
-                    .put("lat", clean(s.lat))
-                    .put("lon", clean(s.lon))
-                    .put("altM", clean(s.alt))
-                    .put("gpsOk", s.gpsOk)
+                    .put("lat", if (validPosition(s)) s.lat else JSONObject.NULL)
+                    .put("lon", if (validPosition(s)) s.lon else JSONObject.NULL)
+                    .put("altM", if (validPosition(s) && s.altitudeOk && s.alt.isFinite()) s.alt else JSONObject.NULL)
+                    .put("gpsOk", validPosition(s))
+                    .put("speedOk", s.speedOk)
+                    .put("altitudeOk", s.altitudeOk)
             )
         }
         root.put("samples", arr)
         return root.toString(2)
     }
+
+    private fun validPosition(s: de.motolean.pro.model.TelemetrySample): Boolean =
+        s.gpsOk && s.lat in -90.0..90.0 && s.lon in -180.0..180.0
 
     private fun clean(v: Float): Float = if (!v.isFinite() || abs(v) < 1e-6f) 0f else v
 

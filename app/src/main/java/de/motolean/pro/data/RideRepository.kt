@@ -1,17 +1,20 @@
 package de.motolean.pro.data
 
 import android.content.Context
+import android.util.AtomicFile
+import de.motolean.pro.model.CornerCounter
 import de.motolean.pro.model.RideRecord
 import de.motolean.pro.model.RideSummary
 import de.motolean.pro.model.TelemetrySample
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.OutputStreamWriter
+import java.io.Writer
 import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -24,15 +27,25 @@ class RideRepository(context: Context) {
     private val ridesDir = File(context.filesDir, "rides").apply { mkdirs() }
     private val indexFile = File(ridesDir, "index.json")
 
+    @Synchronized
     fun listSummaries(): List<RideSummary> {
-        if (!indexFile.exists()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(indexFile.readText())
+        val known = runCatching {
+            val arr = JSONArray(String(AtomicFile(indexFile).readFully(), Charsets.UTF_8))
             (0 until arr.length()).map { i -> parseSummary(arr.getJSONObject(i)) }
-                .sortedByDescending { it.startedAtMs }
-        }.getOrDefault(emptyList())
+        }.getOrDefault(emptyList()).associateBy { it.id }.toMutableMap()
+        // A crash between atomic ride and atomic index writes can leave a ride unindexed.
+        ridesDir.listFiles()?.filter { it.extension == "json" && it != indexFile }?.forEach { file ->
+            if (file.nameWithoutExtension !in known || file.lastModified() > indexFile.lastModified()) {
+                runCatching {
+                    val summary = parseSummary(JSONObject(file.readText()).getJSONObject("summary"))
+                    known[summary.id] = summary
+                }
+            }
+        }
+        return known.values.sortedByDescending { it.startedAtMs }
     }
 
+    @Synchronized
     fun loadRide(id: String): RideRecord? {
         val summary = listSummaries().firstOrNull { it.id == id } ?: return null
         val file = File(ridesDir, "$id.json")
@@ -54,7 +67,9 @@ class RideRepository(context: Context) {
                             lat = s.getDouble(6),
                             lon = s.getDouble(7),
                             alt = s.getDouble(8),
-                            gpsOk = s.getInt(9) == 1
+                            gpsOk = s.getInt(9) == 1,
+                            speedOk = s.optInt(10, s.getInt(9)) == 1,
+                            altitudeOk = s.optInt(11, s.getInt(9)) == 1
                         )
                     )
                 }
@@ -63,11 +78,33 @@ class RideRepository(context: Context) {
         return RideRecord(summary, samples)
     }
 
+    private fun writeAtomically(file: File, write: (Writer) -> Unit) {
+        val atomic = AtomicFile(file)
+        val out = atomic.startWrite()
+        try {
+            val writer = OutputStreamWriter(out, Charsets.UTF_8).buffered()
+            write(writer)
+            writer.flush()
+            atomic.finishWrite(out)
+        } catch (e: Exception) {
+            atomic.failWrite(out)
+            throw e
+        }
+    }
+
+    @Synchronized
     fun saveRide(summary: RideSummary, samples: List<TelemetrySample>) {
-        val sampleArray = JSONArray()
-        for (s in samples) {
-            sampleArray.put(
-                JSONArray()
+        val current = listSummaries().filterNot { it.id == summary.id }.toMutableList()
+        // Stream rows instead of allocating another full in-memory JSON array.
+        writeAtomically(File(ridesDir, "${summary.id}.json")) { writer ->
+            writer.write("{\"id\":")
+            writer.write(JSONObject.quote(summary.id))
+            writer.write(",\"summary\":")
+            writer.write(serializeSummary(summary).toString())
+            writer.write(",\"samples\":[")
+            samples.forEachIndexed { index, s ->
+                if (index > 0) writer.write(",")
+                writer.write(JSONArray()
                     .put(s.tMs)
                     .put(round2(s.leanDeg))
                     .put(round2(s.pitchDeg))
@@ -78,32 +115,32 @@ class RideRepository(context: Context) {
                     .put(s.lon)
                     .put(round1(s.alt))
                     .put(if (s.gpsOk) 1 else 0)
-            )
+                    .put(if (s.speedOk) 1 else 0)
+                    .put(if (s.altitudeOk) 1 else 0)
+                    .toString())
+            }
+            writer.write("]}")
         }
-        val payload = JSONObject().put("id", summary.id).put("samples", sampleArray)
-        File(ridesDir, "${summary.id}.json").writeText(payload.toString())
-
-        val current = listSummaries().filterNot { it.id == summary.id }.toMutableList()
         current.add(0, summary)
         writeIndex(current)
     }
 
+    @Synchronized
     fun deleteRide(id: String) {
-        File(ridesDir, "$id.json").delete()
         val remaining = listSummaries().filterNot { it.id == id }
+        AtomicFile(File(ridesDir, "$id.json")).delete()
         writeIndex(remaining)
     }
 
+    @Synchronized
     fun deleteAllRides() {
         ridesDir.listFiles()?.forEach { it.delete() }
     }
 
     private fun writeIndex(list: List<RideSummary>) {
         val arr = JSONArray()
-        for (s in list) {
-            arr.put(serializeSummary(s))
-        }
-        indexFile.writeText(arr.toString())
+        for (s in list) arr.put(serializeSummary(s))
+        writeAtomically(indexFile) { it.write(arr.toString()) }
     }
 
     fun buildSummaryFromSamples(
@@ -113,7 +150,8 @@ class RideRepository(context: Context) {
         distanceMeters: Double,
         samples: List<TelemetrySample>,
         cornerThresholdDeg: Float,
-        isSample: Boolean = false
+        isSample: Boolean = false,
+        activeDurationMs: Long? = null
     ): RideSummary {
         if (samples.isEmpty()) {
             return RideSummary(
@@ -137,7 +175,7 @@ class RideRepository(context: Context) {
             )
         }
 
-        val durationMs = (samples.last().tMs - samples.first().tMs).coerceAtLeast(0L)
+        val durationMs = activeDurationMs ?: (samples.last().tMs - samples.first().tMs).coerceAtLeast(0L)
         var maxLeft = 0f
         var maxRight = 0f
         var maxSpeed = 0f
@@ -153,44 +191,25 @@ class RideRepository(context: Context) {
         val leftBins = IntArray(6)
         val rightBins = IntArray(6)
 
-        var inLeftCorner = false
-        var inRightCorner = false
-        var leftCorners = 0
-        var rightCorners = 0
-        val enterThr = cornerThresholdDeg
-        val exitThr = (cornerThresholdDeg * 0.55f).coerceAtLeast(5f)
-
+        val corners = CornerCounter(cornerThresholdDeg)
         for (s in samples) {
             val l = s.leanDeg
+            corners.add(l, s.tMs)
             if (l < 0f) {
                 val al = -l
                 if (al > maxLeft) maxLeft = al
                 leftBins[binIndex(al)]++
-                if (!inLeftCorner && al >= enterThr) {
-                    inLeftCorner = true
-                    inRightCorner = false
-                    leftCorners++
-                } else if (inLeftCorner && al < exitThr) {
-                    inLeftCorner = false
-                }
             } else {
                 if (l > maxRight) maxRight = l
                 rightBins[binIndex(l)]++
-                if (!inRightCorner && l >= enterThr) {
-                    inRightCorner = true
-                    inLeftCorner = false
-                    rightCorners++
-                } else if (inRightCorner && l < exitThr) {
-                    inRightCorner = false
-                }
             }
 
             if (abs(l) >= cornerThresholdDeg) {
                 cornerLeanSum += abs(l)
                 cornerSampleCount++
             }
-            if (s.speedMs > maxSpeed) maxSpeed = s.speedMs
-            if (s.speedMs > 0.5f) {
+            if (s.speedOk && s.speedMs > maxSpeed) maxSpeed = s.speedMs
+            if (s.speedOk && s.speedMs > 0.5f) {
                 speedSum += s.speedMs
                 speedCount++
             }
@@ -201,31 +220,17 @@ class RideRepository(context: Context) {
             if (s.pitchDeg > maxWheelie) maxWheelie = s.pitchDeg
         }
 
-        var computedDist = distanceMeters
-        if (computedDist < 1.0 && samples.size > 1) {
-            for (i in 1 until samples.size) {
-                val a = samples[i - 1]
-                val b = samples[i]
-                if (a.gpsOk && b.gpsOk) {
-                    computedDist += haversineMeters(a.lat, a.lon, b.lat, b.lon)
-                } else {
-                    val dt = (b.tMs - a.tMs) / 1000.0
-                    if (dt in 0.0..5.0) computedDist += ((a.speedMs + b.speedMs) * 0.5) * dt
-                }
-            }
-        }
-
         return RideSummary(
             id = id,
             name = name,
             startedAtMs = startedAtMs,
             durationMs = durationMs,
-            distanceMeters = computedDist,
+            distanceMeters = distanceMeters,
             maxLeftDeg = maxLeft,
             maxRightDeg = maxRight,
             avgCornerLeanDeg = if (cornerSampleCount > 0) (cornerLeanSum / cornerSampleCount).toFloat() else 0f,
-            leftCorners = leftCorners,
-            rightCorners = rightCorners,
+            leftCorners = corners.leftCount,
+            rightCorners = corners.rightCount,
             maxSpeedMs = maxSpeed,
             avgSpeedMs = if (speedCount > 0) (speedSum / speedCount).toFloat() else 0f,
             maxAccelG = maxAccelG,
@@ -325,16 +330,6 @@ class RideRepository(context: Context) {
         else -> 5
     }
 
-    private fun haversineMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2) * sin(dLat / 2) +
-            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2) * sin(dLon / 2)
-        val c = 2 * kotlin.math.atan2(kotlin.math.sqrt(a), kotlin.math.sqrt(max(0.0, 1 - a)))
-        return r * c
-    }
-
     private fun serializeSummary(s: RideSummary): JSONObject = JSONObject()
         .put("id", s.id)
         .put("name", s.name)
@@ -384,6 +379,6 @@ class RideRepository(context: Context) {
         )
     }
 
-    private fun round1(v: Double): Double = kotlin.math.round(v * 10.0) / 10.0
-    private fun round2(v: Float): Double = kotlin.math.round(v * 100.0) / 100.0
+    private fun round1(v: Double): Double = if (v.isFinite()) kotlin.math.round(v * 10.0) / 10.0 else 0.0
+    private fun round2(v: Float): Double = if (v.isFinite()) kotlin.math.round(v * 100.0) / 100.0 else 0.0
 }
