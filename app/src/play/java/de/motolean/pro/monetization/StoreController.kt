@@ -122,7 +122,7 @@ class StoreController(context: Context, private val safe: () -> Boolean) : Monet
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 product = details.productDetailsList.firstOrNull { it.productId == PRO_PRODUCT_ID }
                 // Console must have a single backwards-compatible permanent BUY option, no rent/preorder.
-                offer = product?.oneTimePurchaseOfferDetails
+                offer = product?.oneTimePurchaseOfferDetails?.takeIf { it.rentalDetails == null && it.preorderDetails == null }
                 state.value = state.value.copy(price = offer?.formattedPrice, purchaseAvailable = offer != null)
                 if (offer == null && !state.value.pro) status("Pro ist für dieses Testkonto noch nicht verfügbar.")
             } else status("Preis konnte nicht vom Play Store geladen werden.")
@@ -162,7 +162,7 @@ class StoreController(context: Context, private val safe: () -> Boolean) : Monet
         client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()) { result, purchases ->
             dispatch {
                 querying = false
-                state.value = state.value.copy(busy = false)
+                state.value = state.value.copy(busy = acknowledging.isNotEmpty())
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) processPurchases(purchases, authoritative = true)
                 else status("Käufe konnten nicht geprüft werden. Der letzte bestätigte Offline-Status bleibt erhalten.")
                 if (queryAgain) { queryAgain = false; queryOwnership() }
@@ -183,7 +183,7 @@ class StoreController(context: Context, private val safe: () -> Boolean) : Monet
     private fun cachedPurchaseValid(): Boolean = runCatching {
         val json = cache.getString("json", null) ?: return false
         val signature = cache.getString("signature", null) ?: return false
-        verified(Purchase(json, signature))
+        Purchase(json, signature).let { it.isAcknowledged && verified(it) }
     }.getOrDefault(false)
 
     private fun grant(purchase: Purchase) {
@@ -226,6 +226,7 @@ class StoreController(context: Context, private val safe: () -> Boolean) : Monet
         consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
             dispatch {
                 if (attempt != adAttempt || !safe() || activity.isFinishing || activity.isDestroyed) return@dispatch
+                state.value = state.value.copy(privacyOptions = consent.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED)
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { error ->
                     dispatch {
                         if (attempt != adAttempt) return@dispatch

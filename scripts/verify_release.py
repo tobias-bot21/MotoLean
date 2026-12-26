@@ -34,7 +34,7 @@ permissions={p.get(a+"name") for p in root.findall("uses-permission")}
 if play_test:
     assert "android.permission.INTERNET" in permissions, "Play test requires network"
     assert "com.android.vending.BILLING" in permissions, "Play Billing missing"
-    assert "com.google.android.gms.permission.AD_ID" not in permissions, "Advertising ID must be removed"
+    assert "com.google.android.gms.permission.AD_ID" not in permissions and "android.permission.ACCESS_ADSERVICES_AD_ID" not in permissions, "Advertising ID must be removed"
     ids = {e.get(a+"name"): e.get(a+"value") for e in app.findall("meta-data")}
     assert ids.get("com.google.android.gms.ads.APPLICATION_ID") == "ca-app-pub-3940256099942544~3347511713", "Only sample AdMob app ID allowed"
 else:

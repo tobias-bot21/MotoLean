@@ -105,7 +105,7 @@ class TelemetryForegroundService : Service() {
         val pauseIntent = Intent(this, TelemetryForegroundService::class.java).apply { action = ACTION_PAUSE }
         val pause = PendingIntent.getService(this, 1, pauseIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MotoLean Pro • Aufzeichnung aktiv")
+            .setContentTitle("MotoLean • Aufzeichnung aktiv")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notification_lean)
             .setOngoing(true)

@@ -94,7 +94,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     "playImplementation"("com.android.billingclient:billing:8.3.0")
-    "playImplementation"("com.google.android.gms:play-services-ads:25.6.0")
+    "playImplementation"("com.google.android.gms:play-services-ads:25.5.0")
     "playImplementation"("com.google.android.ump:user-messaging-platform:4.0.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

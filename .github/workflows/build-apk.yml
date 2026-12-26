@@ -36,7 +36,7 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Unit-Tests, Release-Lint und Builds
-        run: gradle testDebugUnitTest lintRelease lintPlay assembleDebug bundleRelease bundlePlay --no-daemon --stacktrace
+        run: gradle testDebugUnitTest lintRelease assembleDebug bundleRelease --no-daemon --stacktrace
 
       - name: Release-AAB und Manifest prüfen
         shell: bash
@@ -60,13 +60,6 @@ jobs:
           cp "$bundle" artifacts/MotoLeanPro-release-unsigned.aab
           (cd artifacts && sha256sum MotoLeanPro-release-unsigned.aab > SHA256SUMS.txt)
 
-          playbundle=app/build/outputs/bundle/play/app-play.aab
-          playmanifest=$(find app/build/intermediates/merged_manifests/play -name AndroidManifest.xml -print -quit)
-          test -f "$playmanifest"
-          python scripts/verify_release.py "$playmanifest" "$playbundle" --play-test
-          java -jar /tmp/bundletool.jar validate --bundle="$playbundle"
-          java -jar /tmp/bundletool.jar dump config --bundle="$playbundle" | grep PAGE_ALIGNMENT_16K
-          cp "$playbundle" artifacts/MotoLean-PlayTest-UNSIGNED.aab
 
       - name: Store-Unterlagen erstellen
         run: |
@@ -91,6 +84,55 @@ jobs:
             artifacts/SHA256SUMS.txt
           retention-days: 30
 
+      - name: Store-Grafiken und Vorlagen hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLeanPro-PlayStore-Unterlagen
+          path: artifacts/store-media/
+          retention-days: 30
+
+  play-test:
+    name: Isolierter Play Billing / Ads SDK Testbuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: JDK 17 einrichten
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK 36 einrichten
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Gradle 8.11.1 einrichten
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: SDK-Testbundle kompilieren und Lint
+        run: gradle lintPlay bundlePlay --no-daemon --stacktrace
+
+      - name: Play-Testbundle prüfen
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  /tmp/bundletool.jar" | sha256sum -c
+          playbundle=app/build/outputs/bundle/play/app-play.aab
+          playmanifest=$(find app/build/intermediates/merged_manifests/play -name AndroidManifest.xml -print -quit)
+          test -f "$playmanifest"
+          python scripts/verify_release.py "$playmanifest" "$playbundle" --play-test
+          java -jar /tmp/bundletool.jar validate --bundle="$playbundle"
+          java -jar /tmp/bundletool.jar dump config --bundle="$playbundle" | grep PAGE_ALIGNMENT_16K
+          cp "$playbundle" artifacts/MotoLean-PlayTest-UNSIGNED.aab
+
       - name: Separates Play-SDK-Testbundle (keine echten Käufe) hochladen
         uses: actions/upload-artifact@v4
         with:
@@ -98,12 +140,6 @@ jobs:
           path: artifacts/MotoLean-PlayTest-UNSIGNED.aab
           retention-days: 30
 
-      - name: Store-Grafiken und Vorlagen hochladen
-        uses: actions/upload-artifact@v4
-        with:
-          name: MotoLeanPro-PlayStore-Unterlagen
-          path: artifacts/store-media/
-          retention-days: 30
 
   screenshots:
     name: Android 16 demo screenshots (emulator)

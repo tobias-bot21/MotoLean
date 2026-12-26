@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -60,6 +61,8 @@ import de.motolean.pro.ui.theme.SportRed
 import de.motolean.pro.ui.theme.SurfaceCarbon
 import de.motolean.pro.ui.theme.TextMuted
 import de.motolean.pro.ui.theme.TextPrimary
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class MainActivity : ComponentActivity() {
 
@@ -102,7 +105,10 @@ class MainActivity : ComponentActivity() {
             var showNotificationDisclosure by rememberSaveable { mutableStateOf(false) }
             var showPro by rememberSaveable { mutableStateOf(false) }
             val membership by store.membership.collectAsStateWithLifecycle()
-            val activeRecording by viewModel.recording.collectAsStateWithLifecycle()
+            // Do not recompose the store shell for every telemetry/recording sample.
+            val recordingOpen by remember(viewModel) {
+                viewModel.recording.map { it.isRecording }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.recording.value.isRecording)
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val calibration by viewModel.calibration.collectAsStateWithLifecycle()
@@ -114,9 +120,13 @@ class MainActivity : ComponentActivity() {
             val toastMsg by viewModel.toastMessage.collectAsStateWithLifecycle()
             val hasLocation by viewModel.hasLocationPermission.collectAsStateWithLifecycle()
 
-            val storeAllowed = canShowStore(selectedTab, activeRecording.isRecording, resumedForStore) &&
+            val storeAllowed = canShowStore(selectedTab, recordingOpen, resumedForStore) &&
                 !showWelcome && !showGpsDisclosure && !showNotificationDisclosure
-            val showBanner = !showPro && canShowBanner(membership, selectedTab, activeRecording.isRecording, resumedForStore) && storeAllowed
+            val showBanner = !showPro && canShowBanner(membership, selectedTab, recordingOpen, resumedForStore) && storeAllowed
+            LaunchedEffect(selectedTab, recordingOpen) {
+                // A new ride or live screen ends the explicit stationary ad session.
+                if (recordingOpen || selectedTab == AppTab.COCKPIT || selectedTab == AppTab.CALIBRATION) store.disableAds()
+            }
             LaunchedEffect(storeAllowed, membership.unlocked) {
                 if (!storeAllowed || membership.unlocked) showPro = false
             }
