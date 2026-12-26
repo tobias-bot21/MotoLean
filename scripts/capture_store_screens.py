@@ -19,7 +19,8 @@ def find(label,timeout=30):
     while time.monotonic()<end:
         try:
             for n in tree().iter("node"):
-                if label in (n.attrib.get("text"),n.attrib.get("content-desc")):
+                values=(n.attrib.get("text",""),n.attrib.get("content-desc",""))
+                if any(label.casefold() == value.casefold() for value in values):
                     x1,y1,x2,y2=map(int,re.findall(r"\d+",n.attrib["bounds"]))
                     if x2>x1 and y2>y1:
                         return ((x1+x2)//2,(y1+y2)//2)
@@ -56,7 +57,8 @@ time.sleep(2)
 shot("02-touren-demo")
 tap("Karte")
 find("GPS-Strecke",30)
-time.sleep(2)
+find("N ↑",30)
+time.sleep(1)
 shot("03-strecke-demo")
 tap("Kurven")
 find("Einzelkurven",30)
