@@ -35,6 +35,12 @@ class TelemetryForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE) {
+            (application as MotoLeanApp).telemetryModel.pauseFromNotification()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action != ACTION_START) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -96,6 +102,8 @@ class TelemetryForegroundService : Service() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val pauseIntent = Intent(this, TelemetryForegroundService::class.java).apply { action = ACTION_PAUSE }
+        val pause = PendingIntent.getService(this, 1, pauseIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("MotoLean Pro • Aufzeichnung aktiv")
             .setContentText(text)
@@ -103,6 +111,7 @@ class TelemetryForegroundService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pi)
+            .addAction(R.drawable.ic_notification_lean, "Pausieren", pause)
             .build()
     }
 
@@ -110,6 +119,7 @@ class TelemetryForegroundService : Service() {
         private const val CHANNEL_ID = "motolean_recording_channel"
         private const val NOTIFICATION_ID = 4201
         private const val ACTION_START = "de.motolean.pro.action.START_REC"
+        private const val ACTION_PAUSE = "de.motolean.pro.action.PAUSE_REC"
         private const val ACTION_STOP = "de.motolean.pro.action.STOP_REC"
         private const val EXTRA_STATUS_TEXT = "extra_status_text"
 

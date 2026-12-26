@@ -1,0 +1,27 @@
+Sprache: de-DE
+Entwicklername (vom Betreiber gewählt): GDEVELOP
+Kontakt: toobizplayz21@gmail.com
+App-Name: MotoLean Pro
+Kategorie: Apps › Sport (alternativ Auto & Fahrzeuge; endgültig in der Console wählen)
+Kurzbeschreibung:
+Schräglage, GPS und G-Kräfte: Motorrad-Touren messen und offline auswerten.
+
+Vollständige Beschreibung:
+MotoLean Pro macht dein Android-Smartphone zum Telemetrie-Werkzeug für die nachträgliche Analyse von Motorrad-Touren.
+
+• Schräglage, Beschleunigung, Bremsung und Geschwindigkeit im Cockpit
+• 3D-Sensorfusion mit optionaler GPS-gestützter Zentripetal-Kompensation
+• Kalibrierung für mittig am Motorrad angebrachte Smartphone-Halterungen
+• Tourenaufzeichnung mit Schräglagenverlauf, G-Kräften und Kurvenstatistik
+• Offline-GPS-Streckenansicht mit Schräglagenfarben, Zoom und Messpunkten
+• Vergleich mehrerer gespeicherter Touren und Analyse einzelner Kurven
+• Lokale Video-Vorschau mit synchronisierter Telemetrie und SRT-Export
+• MotoLean-CSV-, GPX- und JSON-Export; Import kompatibler CSV- und JSON-Dateien
+• Zwei Beispieltouren und ein Live-Demo-Modus – auch ohne Motorrad nutzbar
+
+Die Messwerte werden lokal verarbeitet. Kein Nutzerkonto, keine Werbung und kein eigener Online-Dienst. Eine laufende GPS-Aufzeichnung kann bei entsprechender Freigabe über eine dauerhafte Benachrichtigung pausiert werden.
+
+Wichtig: MotoLean ist eine Analyse-App. Die Messwerte hängen von Smartphone-Sensoren, Montage, Kalibrierung, GPS und Fahrbedingungen ab. Das Tool beurteilt keine Reifenhaftung oder sichere Schräglage und ersetzt weder Fahrzeuganzeigen noch Fahrkönnen. Bitte nicht während der Fahrt bedienen. Die Beta ist noch nicht auf realen Motorradfahrten validiert.
+
+Release Notes (de-DE):
+Erste geschlossene Play-Testversion. Android-16-Ziel-SDK, Datenschutz in der App, kontextbezogene Berechtigungen und Offline-Tourenlabor mit Demo-Touren.

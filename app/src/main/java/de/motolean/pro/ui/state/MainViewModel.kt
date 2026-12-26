@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.SystemClock
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -175,7 +176,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (_calibrationUi.value.isSampling || _calibrationUi.value.isCountingDown) cancelCalibration()
             if (_recording.value.isRecording && !_recording.value.isPaused && !foregroundReady) {
                 pauseRecording()
-                showToast("Fahrt pausiert: Hintergrundaufzeichnung benötigt einen aktiven GPS-Dienst.")
+                showToast("Fahrt pausiert: Hintergrundaufzeichnung benötigt GPS und Benachrichtigungen.")
             }
             if (!_recording.value.isRecording || _recording.value.isPaused) {
                 sensorEngine.stop()
@@ -625,12 +626,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         alertManager.triggerShortTick()
-        showToast("Aufzeichnung gestartet")
+        showToast(if (!recordingIsDemo && !backgroundRecordingAllowed())
+            "Aufzeichnung gestartet – beim App-Wechsel wird pausiert."
+        else "Aufzeichnung gestartet")
     }
+
+    private fun backgroundRecordingAllowed(): Boolean =
+        checkLocationPermission() && NotificationManagerCompat.from(getApplication<Application>()).areNotificationsEnabled()
 
     private fun startForegroundRecording() {
         foregroundReady = false
-        if (!recordingIsDemo && checkLocationPermission()) {
+        if (!recordingIsDemo && backgroundRecordingAllowed()) {
             if (!TelemetryForegroundService.start(getApplication(), _recording.value.currentRideName)) {
                 onForegroundServiceFailure()
             }
@@ -654,6 +660,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         stopForegroundRecording()
         refreshDataSource()
+    }
+
+    fun pauseFromNotification() {
+        pauseRecording()
     }
 
     fun togglePauseRecording() {
@@ -781,13 +791,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteRide(id: String) {
+        if (_rideBusy.value) { showToast("Bitte den laufenden Import oder Export abwarten."); return }
         if (_recording.value.isRecording && id == recordingId) {
             showToast("Aktive Fahrt kann nicht gelöscht werden.")
             return
         }
         detailJob?.cancel()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { rideRepo.deleteRide(id) }
+            withContext(Dispatchers.IO) {
+                rideRepo.deleteRide(id)
+                ExportHelper.deleteCachedExports(getApplication(), id)
+            }
             val list = withContext(Dispatchers.IO) { rideRepo.listSummaries() }
             _rideSummaries.value = list
             if (_selectedRide.value?.summary?.id == id) {
@@ -800,13 +814,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteAllRides() {
+        if (_rideBusy.value) { showToast("Bitte den laufenden Import oder Export abwarten."); return }
         if (_recording.value.isRecording) {
             showToast("Zuerst die aktuelle Fahrt speichern.")
             return
         }
         detailJob?.cancel()
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { rideRepo.deleteAllRides() }
+            withContext(Dispatchers.IO) {
+                rideRepo.deleteAllRides()
+                ExportHelper.deleteCachedExports(getApplication())
+            }
             _rideSummaries.value = emptyList()
             _selectedRide.value = null
             showToast("Alle Fahrten gelöscht")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +67,8 @@ fun SettingsScreen(
     onShowToast: (String) -> Unit
 ) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -331,6 +335,18 @@ fun SettingsScreen(
             }
         }
 
+        SectionHeader("Datenschutz & Berechtigungen")
+        TelemetryCard {
+            Text("Fahrdaten werden auf diesem Gerät verarbeitet. GPS und Benachrichtigungen kannst du jederzeit in Android ändern.", color = TextSecondary, fontSize = 12.sp)
+            OutlinedButton(onClick = { showPrivacy = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Datenschutzerklärung")
+            }
+            OutlinedButton(onClick = {
+                val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", context.packageName, null))
+                runCatching { context.startActivity(intent) }.onFailure { onShowToast("Systemeinstellungen nicht verfügbar.") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Android-Berechtigungen öffnen") }
+        }
         // App Info
         TelemetryCard {
             Text("MotoLean Pro v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, color = PureWhite, fontSize = 13.5.sp)
@@ -348,6 +364,20 @@ fun SettingsScreen(
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
+    }
+
+    if (showPrivacy) {
+        val privacy = remember { context.assets.open("privacy_de.txt").bufferedReader(Charsets.UTF_8).use { it.readText() } }
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text("Datenschutzerklärung") },
+            text = {
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                    Text(privacy, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Schließen") } }
+        )
     }
 
     if (confirmDeleteAll) {

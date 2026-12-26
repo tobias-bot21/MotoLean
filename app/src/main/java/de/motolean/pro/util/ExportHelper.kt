@@ -18,6 +18,21 @@ import kotlin.math.abs
 object ExportHelper {
 
     private const val GRAVITY_MS2 = 9.80665f
+    private const val CACHE_RETENTION_MS = 7L * 24L * 60L * 60L * 1000L
+
+    /** Remove locally cached share files; copies already sent to another app are not affected. */
+    fun deleteCachedExports(context: Context, rideId: String? = null) {
+        val safeId = rideId?.replace(Regex("[^A-Za-z0-9_-]"), "_")?.take(12)
+        File(context.cacheDir, "exports").listFiles()?.forEach { file ->
+            if (file.isFile && (safeId == null || file.name.contains("_${safeId}_"))) file.delete()
+        }
+    }
+
+    fun expireCachedExports(context: Context, now: Long = System.currentTimeMillis()) {
+        File(context.cacheDir, "exports").listFiles()?.forEach { file ->
+            if (file.isFile && now - file.lastModified() > CACHE_RETENTION_MS) file.delete()
+        }
+    }
 
     fun prepareShare(context: Context, record: RideRecord, format: ExportFormat): Intent? =
         prepareFile(context, record, format.fileSuffix, format.extension, format.mimeType, format.label) { out ->
@@ -36,6 +51,7 @@ object ExportHelper {
 
     private fun prepareFile(context: Context, record: RideRecord, suffix: String, extension: String,
                             mimeType: String, label: String, write: (Appendable) -> Unit): Intent? = runCatching {
+        expireCachedExports(context)
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val safeName = record.summary.name.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
         val id = record.summary.id.replace(Regex("[^A-Za-z0-9_-]"), "_").take(12)
