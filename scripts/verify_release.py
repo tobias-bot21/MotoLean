@@ -27,10 +27,20 @@ a="{http://schemas.android.com/apk/res/android}"
 root=ET.parse(sys.argv[1]).getroot()
 app=root.find("application")
 assert root.get("package")=="de.motolean.pro", "Package identity changed"
-assert root.get(a+"versionCode")=="6", "Unexpected release code"
+assert root.get(a+"versionCode")=="7", "Unexpected release code"
 assert root.find("uses-sdk").get(a+"targetSdkVersion")=="36", "Play target API 36 required"
+play_test = "--play-test" in sys.argv
 permissions={p.get(a+"name") for p in root.findall("uses-permission")}
-assert "android.permission.INTERNET" not in permissions, "Unexpected network access"
+if play_test:
+    assert "android.permission.INTERNET" in permissions, "Play test requires network"
+    assert "com.android.vending.BILLING" in permissions, "Play Billing missing"
+    assert "com.google.android.gms.permission.AD_ID" not in permissions, "Advertising ID must be removed"
+    ids = {e.get(a+"name"): e.get(a+"value") for e in app.findall("meta-data")}
+    assert ids.get("com.google.android.gms.ads.APPLICATION_ID") == "ca-app-pub-3940256099942544~3347511713", "Only sample AdMob app ID allowed"
+else:
+    assert "android.permission.INTERNET" not in permissions, "Unexpected network access"
+    assert "com.android.vending.BILLING" not in permissions, "Unexpected billing dependency"
+    assert "com.google.android.gms.permission.AD_ID" not in permissions, "Unexpected advertising ID"
 assert "android.permission.ACCESS_BACKGROUND_LOCATION" not in permissions, "Unexpected background-location permission"
 assert "android.permission.FOREGROUND_SERVICE_LOCATION" in permissions, "Location service permission missing"
 assert app.get(a+"allowBackup")=="false", "App backups must be disabled"

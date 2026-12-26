@@ -36,7 +36,7 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Unit-Tests, Release-Lint und Builds
-        run: gradle testDebugUnitTest lintRelease assembleDebug bundleRelease --no-daemon --stacktrace
+        run: gradle testDebugUnitTest lintRelease lintPlay assembleDebug bundleRelease bundlePlay --no-daemon --stacktrace
 
       - name: Release-AAB und Manifest prüfen
         shell: bash
@@ -60,12 +60,20 @@ jobs:
           cp "$bundle" artifacts/MotoLeanPro-release-unsigned.aab
           (cd artifacts && sha256sum MotoLeanPro-release-unsigned.aab > SHA256SUMS.txt)
 
+          playbundle=app/build/outputs/bundle/play/app-play.aab
+          playmanifest=$(find app/build/intermediates/merged_manifests/play -name AndroidManifest.xml -print -quit)
+          test -f "$playmanifest"
+          python scripts/verify_release.py "$playmanifest" "$playbundle" --play-test
+          java -jar /tmp/bundletool.jar validate --bundle="$playbundle"
+          java -jar /tmp/bundletool.jar dump config --bundle="$playbundle" | grep PAGE_ALIGNMENT_16K
+          cp "$playbundle" artifacts/MotoLean-PlayTest-UNSIGNED.aab
+
       - name: Store-Unterlagen erstellen
         run: |
           python -m pip install Pillow
           python scripts/generate_play_materials.py --check-policy
           cp -r playstore artifacts/store-media/
-          cp docs/privacy.html artifacts/store-media/
+          cp docs/privacy*.html artifacts/store-media/
 
       - name: Test-APK hochladen
         uses: actions/upload-artifact@v4
@@ -81,6 +89,13 @@ jobs:
           path: |
             artifacts/MotoLeanPro-release-unsigned.aab
             artifacts/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Separates Play-SDK-Testbundle (keine echten Käufe) hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotoLean-PlayTest-AAB-UNSIGNED
+          path: artifacts/MotoLean-PlayTest-UNSIGNED.aab
           retention-days: 30
 
       - name: Store-Grafiken und Vorlagen hochladen

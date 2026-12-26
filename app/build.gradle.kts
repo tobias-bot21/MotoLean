@@ -14,8 +14,8 @@ android {
         applicationId = "de.motolean.pro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2.1-beta.2"
+        versionCode = 7
+        versionName = "1.3.0-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -24,12 +24,25 @@ android {
     }
 
     buildTypes {
+        val billingEnabled = providers.gradleProperty("motoleanEnableBillingTests").orNull == "true"
+        val licenseKey = providers.gradleProperty("motoleanPlayLicenseKey").orNull.orEmpty()
+        require(!billingEnabled || (licenseKey.length > 200 && licenseKey.matches(Regex("[A-Za-z0-9+/=]+")))) {
+            "A valid Google Play public licensing key is required for billing tests"
+        }
+
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            // Separate unsigned test build; not a production release.
+            buildConfigField("boolean", "ENABLE_BILLING_TESTS", billingEnabled.toString())
+            buildConfigField("String", "PLAY_LICENSE_KEY", "\"$licenseKey\"")
         }
         debug {
             applicationIdSuffix = ""
@@ -79,6 +92,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    "playImplementation"("com.android.billingclient:billing:8.3.0")
+    "playImplementation"("com.google.android.gms:play-services-ads:25.6.0")
+    "playImplementation"("com.google.android.ump:user-messaging-platform:4.0.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

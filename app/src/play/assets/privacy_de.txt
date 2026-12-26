@@ -1,0 +1,25 @@
+Datenschutzerklärung – MotoLean (Play-SDK-Testbuild)
+Stand: 26. Dezember 2026
+
+Entwicklerkontakt
+TOVEX Studios (MotoLean) • toobizplayz21@gmail.com
+
+1. Daten auf deinem Gerät
+MotoLean verarbeitet die Sensorwerte deines Geräts (Rotation, Beschleunigung, Neigung), bei erteilter genauer Standortberechtigung auch GPS-Position, Höhe, Geschwindigkeit, Genauigkeit und Zeit. Daraus entstehen Telemetrie, Tourenkarten und Fahrstatistiken. Aufzeichnungen enthalten Messwerte, Zeitstempel und Tourennamen. Kalibrierung und App-Einstellungen werden ebenfalls lokal gespeichert. Simulierte Touren sind als Demo gekennzeichnet.
+
+2. Standort und Aufzeichnung
+Standortdaten werden für Tempo, Strecke und GPS-gestützte Schräglagenschätzung benötigt. Die Standortfreigabe erfolgt freiwillig und kann in den Android-Systemeinstellungen widerrufen werden. Bei sichtbarem Cockpit oder Kalibrierung sowie bei einer aktiven, von dir gestarteten GPS-Fahrt ist Standortverarbeitung möglich. Eine Aufzeichnung mit GPS und aktivierten Benachrichtigungen kann beim App-Wechsel oder gesperrtem Bildschirm weiterlaufen. Die laufende Aufzeichnung ist per Benachrichtigung erkennbar und kann pausiert werden; in der App kannst du sie beenden und speichern. Ohne geeignete Standort- oder Benachrichtigungsfreigabe läuft eine Aufzeichnung nur bei sichtbarer App. Sensor- und Demo-Funktionen sind auch ohne GPS nutzbar.
+
+3. Lokale Tourdaten und optionale Google-Dienste (Testversion)
+Touren, Dateien, präzise GPS-Messpunkte und Sensorwerte bleiben weiterhin lokal; MotoLean übermittelt diese nicht als Werbe- oder Kaufinformationen an Google. Dieser separate TEST-Build enthält die Google Play Billing Library, Google Mobile Ads und User Messaging Platform (UMP) sowie Internetzugriff. Er nutzt ausschließlich Googles Testanzeigen. Der Testkauf ist in der standardmäßig erzeugten Datei abgeschaltet. Falls ein gesonderter Lizenztest konfiguriert wurde, kommuniziert die Billing Library mit Google Play zur Preisabfrage, Kaufabwicklung und Wiederherstellung. Google verarbeitet dafür unter anderem Konto-, Kauf- und Transaktionsinformationen nach seinen eigenen Datenschutzbedingungen. MotoLean erhält Kaufstatus, Produkt-ID, Kaufdaten und einen signierten Kaufnachweis und speichert einen bestätigten Nachweis lokal; keine Zahlungsdaten wie Karten- oder Kontonummern werden von MotoLean angefordert.
+Die Testwerbung muss in den Einstellungen ausdrücklich aktiviert werden. UMP prüft die verfügbaren Datenschutzoptionen, bevor eine Anzeige angefordert wird; bei Fehlern wird keine Anzeige geladen. Google-Dienste können hierzu Geräte-/App-Informationen, IP-Adresse, Interaktionen und Diagnosedaten verarbeiten. Es wird keine Werbe-ID-Berechtigung angefordert und MotoLean übergibt keine Fahrtdaten oder Zielgruppenparameter an das Werbe-SDK. Testwerbung und Kaufdialog sind nicht im Cockpit, in der Kalibrierung oder bei laufender/pausierter Fahrt verfügbar. Einstellungen erlauben das Abschalten der Testwerbung und, falls von UMP bereitgestellt, die Änderung der Werbe-Datenschutzoptionen. Google-Datenschutz: https://policies.google.com/privacy?hl=de. Vor einer kommerziellen Veröffentlichung werden die tatsächlichen SDK-Datenflüsse, Rechtsgrundlagen und die öffentliche Erklärung geprüft.
+Automatische App-Backups sind deaktiviert.
+
+4. Import, Video und Export
+Du kannst ausdrücklich ausgewählte MotoLean-Dateien einlesen und einen Video-Clip über die Android-Dateiauswahl öffnen. Die Tourdaten werden in den App-Speicher importiert. Das Video bleibt am ursprünglichen Speicherort; MotoLean kopiert oder lädt es nicht auf einen eigenen Server. Exporte (CSV, GPX, JSON und SRT) werden als lokale temporäre Dateien angelegt. Beim Teilen bestimmst du die Ziel-App. Dort können Daten nach den Bedingungen dieses Dienstes verarbeitet werden. Exportierte Dateien können genaue Fahrtstrecken enthalten; teile sie nur bewusst.
+
+5. Aufbewahrung und Löschen
+Gespeicherte Touren bleiben auf dem Gerät, bis du sie einzeln oder alle über die App löschst. Dabei werden auch zugehörige lokale Export-Zwischendateien entfernt. Beim nächsten Export werden Zwischendateien über sieben Tage bereinigt; Android kann den Cache auch vorher leeren. Über Androids App-Einstellungen kannst du alle lokalen App-Daten löschen oder die App deinstallieren. Bereits geteilte oder separat gespeicherte Dateien werden dadurch nicht aus anderen Apps oder Speichern gelöscht. Bei einem Gerätewechsel solltest du Touren vorher selbst als JSON sichern.
+
+6. Kontakt und Rechte
+Bei Fragen zum Datenschutz und zu deinen Daten kannst du die oben genannte E-Mail-Adresse verwenden. Wenn du uns selbst per E-Mail kontaktierst, verarbeiten wir die Nachricht und deine Absenderadresse zur Bearbeitung deiner Anfrage. Je nach anwendbarem Datenschutzrecht können dir Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit sowie Beschwerde bei einer zuständigen Datenschutzaufsicht zustehen. Über die Standortberechtigung und das Löschen der gespeicherten Fahrten entscheidest du selbst.

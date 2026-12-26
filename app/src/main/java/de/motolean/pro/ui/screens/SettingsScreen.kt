@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.motolean.pro.BuildConfig
+import de.motolean.pro.monetization.Membership
+import de.motolean.pro.monetization.ProFeature
 import de.motolean.pro.model.AppSettings
 import de.motolean.pro.model.CockpitWidgetMode
 import de.motolean.pro.model.FusionAlgorithm
@@ -64,7 +66,10 @@ fun SettingsScreen(
     rideCount: Int,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onDeleteAllRides: () -> Unit,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    membership: Membership,
+    onUpgrade: () -> Unit,
+    membershipPanel: @Composable () -> Unit
 ) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
@@ -82,6 +87,8 @@ fun SettingsScreen(
             style = MaterialTheme.typography.headlineMedium,
             color = PureWhite
         )
+
+        membershipPanel()
 
         // Sensor & Physics Engine
         SectionHeader("Sensoren & Physik-Engine")
@@ -220,9 +227,12 @@ fun SettingsScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 CockpitWidgetMode.entries.forEach { mode ->
                     SelectablePill(
-                        text = mode.label,
-                        selected = settings.cockpitWidgetMode == mode,
-                        onClick = { onUpdateSettings { it.copy(cockpitWidgetMode = mode) } },
+                        text = if (mode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) "${mode.label} · Pro" else mode.label,
+                        selected = (if (settings.cockpitWidgetMode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) CockpitWidgetMode.LIVE_GRAPH else settings.cockpitWidgetMode) == mode,
+                        onClick = {
+                            if (mode == CockpitWidgetMode.KAMM_CIRCLE && !membership.allows(ProFeature.KAMM_CIRCLE)) onUpgrade()
+                            else onUpdateSettings { it.copy(cockpitWidgetMode = mode) }
+                        },
                         modifier = Modifier.weight(1f),
                         accentColor = TelemetryCyan
                     )
@@ -349,7 +359,7 @@ fun SettingsScreen(
         }
         // App Info
         TelemetryCard {
-            Text("MotoLean Pro v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, color = PureWhite, fontSize = 13.5.sp)
+            Text("MotoLean v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, color = PureWhite, fontSize = 13.5.sp)
             Text(
                 "Nativer Kotlin-Schräglagenmesser • Quad-Lock Gabelbrücken-Optimierung • 3D-Rotation-Vector + GPS-Zentripetal-Fusion",
                 fontSize = 11.5.sp,

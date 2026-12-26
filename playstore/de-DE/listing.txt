@@ -1,13 +1,13 @@
 Sprache: de-DE
 Entwicklername (vom Betreiber gewählt): TOVEX Studios
 Kontakt: toobizplayz21@gmail.com
-App-Name: MotoLean Pro
+App-Name: MotoLean
 Kategorie: Apps › Sport (alternativ Auto & Fahrzeuge; endgültig in der Console wählen)
 Kurzbeschreibung:
 Schräglage, GPS und G-Kräfte: Motorrad-Touren messen und offline auswerten.
 
 Vollständige Beschreibung:
-MotoLean Pro macht dein Android-Smartphone zum Telemetrie-Werkzeug für die nachträgliche Analyse von Motorrad-Touren.
+MotoLean macht dein Android-Smartphone zum Telemetrie-Werkzeug für die nachträgliche Analyse von Motorrad-Touren.
 
 • Schräglage, Beschleunigung, Bremsung und Geschwindigkeit im Cockpit
 • 3D-Sensorfusion mit optionaler GPS-gestützter Zentripetal-Kompensation
@@ -19,9 +19,9 @@ MotoLean Pro macht dein Android-Smartphone zum Telemetrie-Werkzeug für die nach
 • MotoLean-CSV-, GPX- und JSON-Export; Import kompatibler CSV- und JSON-Dateien
 • Zwei Beispieltouren und ein Live-Demo-Modus – auch ohne Motorrad nutzbar
 
-Die Messwerte werden lokal verarbeitet. Kein Nutzerkonto, keine Werbung und kein eigener Online-Dienst. Eine laufende GPS-Aufzeichnung kann bei entsprechender Freigabe über eine dauerhafte Benachrichtigung pausiert werden.
+Die Messwerte werden lokal verarbeitet. Diese Offline-Beta hat kein Nutzerkonto, keine Werbung und keinen eigenen Online-Dienst. Eine laufende GPS-Aufzeichnung kann bei entsprechender Freigabe über eine dauerhafte Benachrichtigung pausiert werden.
 
 Wichtig: MotoLean ist eine Analyse-App. Die Messwerte hängen von Smartphone-Sensoren, Montage, Kalibrierung, GPS und Fahrbedingungen ab. Das Tool beurteilt keine Reifenhaftung oder sichere Schräglage und ersetzt weder Fahrzeuganzeigen noch Fahrkönnen. Bitte nicht während der Fahrt bedienen. Die Beta ist noch nicht auf realen Motorradfahrten validiert.
 
 Release Notes (de-DE):
-Erste geschlossene Play-Testversion. Android-16-Ziel-SDK, Datenschutz in der App, kontextbezogene Berechtigungen und Offline-Tourenlabor mit Demo-Touren.
+1.3.0 Offline-Beta: alle Funktionen im Test frei. Keine Werbung und keine Käufe in diesem Build; die geplante Monetarisierung wird separat getestet.

@@ -45,6 +45,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.motolean.pro.model.CockpitWidgetMode
+import de.motolean.pro.model.ExportFormat
+import de.motolean.pro.monetization.*
 import de.motolean.pro.model.AppTab
 import de.motolean.pro.model.OrientationLock
 import de.motolean.pro.ui.screens.CalibrationScreen
@@ -61,6 +64,10 @@ import de.motolean.pro.ui.theme.TextPrimary
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel get() = (application as MotoLeanApp).telemetryModel
+    private var resumedForStore by mutableStateOf(false)
+    private fun safeStore() = canShowStore(viewModel.selectedTab.value, viewModel.recording.value.isRecording, resumedForStore)
+    private val store by lazy { StoreController(applicationContext, ::safeStore) }
+
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -93,6 +100,9 @@ class MainActivity : ComponentActivity() {
             var showWelcome by rememberSaveable { mutableStateOf(!permissionPrefs.getBoolean("safety_notice_seen", false)) }
             var showGpsDisclosure by rememberSaveable { mutableStateOf(false) }
             var showNotificationDisclosure by rememberSaveable { mutableStateOf(false) }
+            var showPro by rememberSaveable { mutableStateOf(false) }
+            val membership by store.membership.collectAsStateWithLifecycle()
+            val activeRecording by viewModel.recording.collectAsStateWithLifecycle()
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val calibration by viewModel.calibration.collectAsStateWithLifecycle()
@@ -103,6 +113,13 @@ class MainActivity : ComponentActivity() {
             val fullscreen by viewModel.fullscreenCockpit.collectAsStateWithLifecycle()
             val toastMsg by viewModel.toastMessage.collectAsStateWithLifecycle()
             val hasLocation by viewModel.hasLocationPermission.collectAsStateWithLifecycle()
+
+            val storeAllowed = canShowStore(selectedTab, activeRecording.isRecording, resumedForStore) &&
+                !showWelcome && !showGpsDisclosure && !showNotificationDisclosure
+            val showBanner = !showPro && canShowBanner(membership, selectedTab, activeRecording.isRecording, resumedForStore) && storeAllowed
+            LaunchedEffect(storeAllowed, membership.unlocked) {
+                if (!storeAllowed || membership.unlocked) showPro = false
+            }
 
             LaunchedEffect(settings.keepScreenOn, selectedTab) {
                 if (settings.keepScreenOn && (selectedTab == AppTab.COCKPIT || selectedTab == AppTab.CALIBRATION)) {
@@ -172,6 +189,11 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { TextButton(onClick = { continueRecording(false) }) { Text("Nur in der App") } }
                     )
                 }
+                if (showPro && storeAllowed && !membership.unlocked) {
+                    ProDialog(membership, storeAllowed, { showPro = false }, {
+                        if (safeStore()) { showPro = false; store.buy(this@MainActivity) }
+                    }, { if (safeStore()) store.restore() })
+                }
                 val showBottomBar = !(fullscreen && selectedTab == AppTab.COCKPIT)
                 Scaffold(
                     modifier = Modifier
@@ -228,7 +250,8 @@ class MainActivity : ComponentActivity() {
                                 val recording by viewModel.recording.collectAsStateWithLifecycle()
                                 CockpitScreen(
                                 telemetry = telemetry,
-                                settings = settings,
+                                settings = if (!membership.allows(ProFeature.KAMM_CIRCLE) && settings.cockpitWidgetMode == CockpitWidgetMode.KAMM_CIRCLE)
+                                    settings.copy(cockpitWidgetMode = CockpitWidgetMode.LIVE_GRAPH) else settings,
                                 calibration = calibration,
                                 recording = recording,
                                 sparkline = sparkline,
@@ -263,10 +286,21 @@ class MainActivity : ComponentActivity() {
                                 onSelectRide = viewModel::loadRideDetail,
                                 onLoadSample = viewModel::loadSampleRide,
                                 onDeleteRide = viewModel::deleteRide,
-                                onExportRide = viewModel::exportSelectedRide,
+                                onExportRide = { format ->
+                                    if (format != ExportFormat.TELEMETRY_OVERLAY || store.membership.value.allows(ProFeature.ADVANCED_EXPORT))
+                                        viewModel.exportSelectedRide(format)
+                                    else if (safeStore()) showPro = true
+                                },
                                 onImport = { rideImportLauncher.launch(arrayOf("*/*")) },
-                                onExportSrt = viewModel::exportVideoSrt,
-                                busy = rideBusy
+                                onExportSrt = { offset, duration ->
+                                    if (store.membership.value.allows(ProFeature.VIDEO)) viewModel.exportVideoSrt(offset, duration)
+                                },
+                                busy = rideBusy,
+                                membership = membership,
+                                storeAllowed = storeAllowed,
+                                onUpgrade = { if (safeStore()) showPro = true },
+                                showBanner = showBanner,
+                                banner = { store.Banner() }
                             )
 
                             AppTab.CALIBRATION -> {
@@ -296,7 +330,19 @@ class MainActivity : ComponentActivity() {
                                 rideCount = summaries.size,
                                 onUpdateSettings = viewModel::updateSettings,
                                 onDeleteAllRides = viewModel::deleteAllRides,
-                                onShowToast = viewModel::showToast
+                                onShowToast = viewModel::showToast,
+                                membership = membership,
+                                onUpgrade = { if (safeStore()) showPro = true },
+                                membershipPanel = {
+                                    MembershipCard(membership, storeAllowed,
+                                        onUpgrade = { if (safeStore()) showPro = true },
+                                        onRestore = { if (safeStore()) store.restore() },
+                                        onReset = { if (safeStore()) store.resetPreview() },
+                                        onEnableAds = { if (safeStore()) store.enableAds(this@MainActivity) },
+                                        onDisableAds = store::disableAds,
+                                        onPrivacy = { if (safeStore()) store.privacy(this@MainActivity) })
+                                    if (showBanner) store.Banner()
+                                }
                             )
                         }
                     }
@@ -315,6 +361,18 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         updateMountDisplayRotation()
         viewModel.refreshLocationPermission()
+        resumedForStore = true
+        store.refresh()
+    }
+
+    override fun onPause() {
+        resumedForStore = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        store.close()
+        super.onDestroy()
     }
 
     override fun onStop() {

@@ -1,5 +1,5 @@
-# MotoLean Pro – Vorbereitung Play Console (geschlossene Beta)
-Stand: 26.12.2026 · de.motolean.pro · Version 1.2.1-beta.2 (Code 6)
+# MotoLean – Vorbereitung Play Console (geschlossene Beta)
+Stand: 26.12.2026 · de.motolean.pro · Version 1.3.0-beta.1 (Code 7)
 
 ## Status und Verantwortlichkeiten
 
@@ -11,7 +11,7 @@ Stand: 26.12.2026 · de.motolean.pro · Version 1.2.1-beta.2 (Code 6)
 
 ## Release-Bundle (ohne Geheimnisse im Repository)
 
-Der CI-Workflow baut ein **unsigniertes Release-AAB**. Der Upload-Key gehört dem Kontoinhaber und darf nicht im Repository, Chat, Artifact oder einem Screenshot landen. Das Debug-APK ist nur zum direkten Gerätetest.
+Der CI-Workflow baut ein **unsigniertes Release-AAB**. Der Upload-Key gehört dem Kontoinhaber und darf nicht im Repository, Chat, Artifact oder einem Screenshot landen. Das Debug-APK ist nur zum direkten Gerätetest, Free/Pro-Käufe und Werbefläche werden lokal simuliert. Der separate PlayTest-Build enthält Google-SDKs; nicht mit den Offline-Angaben veröffentlichen.
 
 ### Einfachste Variante: Android Studio
 1. Android Studio (Meerkat Patch 1 oder neuer), JDK 17, SDK 36. Dieses Release-Branch-Projekt öffnen.
@@ -34,7 +34,7 @@ Eine bereits seitengeladene Debug-Installation hat eine andere Signatur als die 
 
 ## Store-Eintrag
 
-- Textvorlage: de-DE/listing.txt. Gratis, keine Werbung, keine In-App-Käufe (aktueller Code; endgültige Preisentscheidung beim Inhaber).
+- Textvorlage: de-DE/listing.txt. Gratis, keine Werbung, keine In-App-Käufe für den Offline-Beta-Build. Geplante Pro-Einmalzahlung 4,99 € erst nach separatem Test und Freigabe.
 - App-Icon 512×512 und Feature Graphic 1024×500 werden vom Workflow erzeugt. Telefon-Screenshots: echte App aus Emulator/Demo; keine realen Fahrt- oder Personendaten. Mindestens zwei Screenshots prüfen und auswählen. Keine ungeprüften Mockups hochladen.
 - Datenschutzerklärung: im App-Menü Einstellungen / Datenschutz. HTML unter docs/privacy.html ist aus derselben Datei generiert. Für Play einen dauerhaft öffentlich erreichbaren, nicht editierbaren HTTPS-Link bereitstellen (z. B. GitHub Pages für docs/ nach Freigabe der Betreiberangaben). Die URL im Browser ohne Anmeldung überprüfen. Nicht einen privaten Repo-Link oder PDF verwenden.
 - App-Zugriff frei: kein Login, Demo ohne Standortberechtigung. Altersgruppe und Inhaltsrating wahrheitsgemäß anhand der Console-Fragen; vorgesehen für Motorradfahrer, nicht speziell Kinder.

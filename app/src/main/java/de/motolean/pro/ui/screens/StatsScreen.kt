@@ -58,6 +58,7 @@ import de.motolean.pro.analysis.RideAnalysis
 import de.motolean.pro.analysis.RouteGeometry
 import de.motolean.pro.model.AppSettings
 import de.motolean.pro.model.ExportFormat
+import de.motolean.pro.monetization.*
 import de.motolean.pro.model.RideRecord
 import de.motolean.pro.model.RideSummary
 import de.motolean.pro.model.TelemetrySample
@@ -101,7 +102,12 @@ fun StatsScreen(
     onExportRide: (ExportFormat) -> Unit,
     onImport: () -> Unit,
     onExportSrt: (Long, Long) -> Unit,
-    busy: Boolean = false
+    busy: Boolean = false,
+    membership: Membership,
+    storeAllowed: Boolean,
+    onUpgrade: () -> Unit,
+    showBanner: Boolean,
+    banner: @Composable () -> Unit
 ) {
     var page by remember { mutableStateOf(RidePage.OVERVIEW) }
     var scrubIndex by remember(selectedRide?.summary?.id) { mutableStateOf<Int?>(null) }
@@ -109,13 +115,19 @@ fun StatsScreen(
     val listState = rememberLazyListState()
     val real = remember(summaries) { summaries.filterNot { it.isSample } }
     val demoCount = summaries.size - real.size
-    val detail by produceState<DetailAnalysis?>(initialValue = null, key1 = selectedRide) {
+    val detail by produceState<DetailAnalysis?>(initialValue = null, key1 = selectedRide, key2 = membership.unlocked) {
         value = null
         val record = selectedRide ?: return@produceState
         value = withContext(Dispatchers.Default) {
             DetailAnalysis(record.summary.id, RideAnalysis.route(record.samples),
-                RideAnalysis.corners(record.samples, record.summary.cornerThresholdDeg))
+                if (membership.unlocked) RideAnalysis.corners(record.samples, record.summary.cornerThresholdDeg) else emptyList())
         }
+    }
+    fun locked(page: RidePage) = when (page) {
+        RidePage.CORNERS -> !membership.allows(ProFeature.CORNER_DETAILS)
+        RidePage.COMPARE -> !membership.allows(ProFeature.RIDE_COMPARISON)
+        RidePage.VIDEO -> !membership.allows(ProFeature.VIDEO)
+        else -> false
     }
     val matchingDetail = detail?.takeIf { it.id == selectedRide?.summary?.id }
     LaunchedEffect(page, selectedRide?.summary?.id) { listState.scrollToItem(0) }
@@ -138,6 +150,7 @@ fun StatsScreen(
                 }
             }
         }
+        if (showBanner) item("banner") { banner() }
         if (busy) item("busy") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -186,13 +199,15 @@ fun StatsScreen(
             item("tabs") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RidePage.entries.forEach { entry ->
-                        SelectablePill(entry.label, page == entry, { page = entry }, accentColor = TelemetryCyan)
+                        SelectablePill(if (locked(entry)) "${entry.label} · Pro" else entry.label, page == entry, { page = entry }, accentColor = TelemetryCyan)
                     }
                 }
             }
 
             val record = selectedRide
-            if (page == RidePage.COMPARE) {
+            if (locked(page)) {
+                item("locked-$page") { LockedProFeature(page.label, onUpgrade, storeAllowed) }
+            } else if (page == RidePage.COMPARE) {
                 item("compare") { CompareRides(summaries, settings) }
             } else if (record == null) {
                 item("select") { TelemetryCard { Text("Wähle eine Tour zum Auswerten.", color = TextSecondary) } }
@@ -220,7 +235,7 @@ fun StatsScreen(
                                     LeanHistogramCanvas(summary.leftBins, summary.rightBins, Modifier.fillMaxWidth().height(185.dp))
                                 }
                             }
-                            item("gforce") {
+                            if (membership.allows(ProFeature.KAMM_CIRCLE)) item("gforce") {
                                 TelemetryCard {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         RideGScatterCanvas(record.samples, Modifier.size(122.dp))
@@ -242,10 +257,14 @@ fun StatsScreen(
                                         OutlinedButton(onClick = { onExportRide(format) }, modifier = Modifier.weight(1f), enabled = !busy && record.samples.isNotEmpty()) { Text(format.shortLabel) }
                                     }
                                 }
-                                OutlinedButton(onClick = { onExportRide(ExportFormat.TELEMETRY_OVERLAY) },
-                                    modifier = Modifier.fillMaxWidth(), enabled = !busy && summary.hasAbsoluteTime && record.samples.isNotEmpty()) {
+                                OutlinedButton(onClick = {
+                                    if (membership.allows(ProFeature.ADVANCED_EXPORT)) onExportRide(ExportFormat.TELEMETRY_OVERLAY)
+                                    else onUpgrade()
+                                },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = if (membership.allows(ProFeature.ADVANCED_EXPORT)) !busy && summary.hasAbsoluteTime && record.samples.isNotEmpty() else storeAllowed) {
                                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(5.dp)); Text("Telemetry Overlay CSV")
+                                    Spacer(Modifier.width(5.dp)); Text(if (membership.allows(ProFeature.ADVANCED_EXPORT)) "Telemetry Overlay CSV" else "Overlay CSV · Pro")
                                 }
                                 if (!summary.hasAbsoluteTime) Text("Keine absolute UTC-Zeit vorhanden. Video-SRT mit manuellem Offset nutzen.", color = TextSecondary, fontSize = 11.sp)
                             }

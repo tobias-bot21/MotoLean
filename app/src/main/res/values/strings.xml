@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MotoLean Pro</string>
+    <string name="app_name">MotoLean</string>
     <string name="notification_channel_name">Telemetrie-Aufzeichnung</string>
     <string name="notification_channel_desc">Zeigt den Status der aktiven Schräglagen- und GPS-Aufzeichnung.</string>
 </resources>
