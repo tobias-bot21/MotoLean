@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -61,8 +62,6 @@ import de.motolean.pro.ui.theme.SportRed
 import de.motolean.pro.ui.theme.SurfaceCarbon
 import de.motolean.pro.ui.theme.TextMuted
 import de.motolean.pro.ui.theme.TextPrimary
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 class MainActivity : ComponentActivity() {
 
@@ -106,9 +105,10 @@ class MainActivity : ComponentActivity() {
             var showPro by rememberSaveable { mutableStateOf(false) }
             val membership by store.membership.collectAsStateWithLifecycle()
             // Do not recompose the store shell for every telemetry/recording sample.
-            val recordingOpen by remember(viewModel) {
-                viewModel.recording.map { it.isRecording }.distinctUntilChanged()
-            }.collectAsStateWithLifecycle(initialValue = viewModel.recording.value.isRecording)
+            val recordingState = viewModel.recording.collectAsStateWithLifecycle()
+            val recordingOpen by remember(recordingState) {
+                derivedStateOf { recordingState.value.isRecording }
+            }
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val calibration by viewModel.calibration.collectAsStateWithLifecycle()
