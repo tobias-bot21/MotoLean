@@ -1,0 +1,18 @@
+Datenschutzhinweise – TOVEX Studios Website
+Stand: 26. Dezember 2026 – @STATUS@
+
+Verantwortlicher und Kontakt
+@OPERATOR@
+
+Bereitstellung der Website (geplant: GitHub Pages)
+Diese statische Website enthält keine eigenen Analyse-Skripte, Werbe-SDKs, Formulare, extern geladenen Schriftarten oder eigenen Tracking-Cookies. Bei Bereitstellung über GitHub Pages verarbeitet der Hostingdienst technische Verbindungsdaten (insbesondere IP-Adresse), unter anderem für die Sicherheit und den Betrieb. Informationen des Anbieters: https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement
+Vor Freigabe sind Hostinganbieter, Datenempfänger, Rechtsgrundlage, internationale Datenübermittlung und Aufbewahrung anhand der tatsächlichen Einrichtung zu prüfen und zu konkretisieren.
+
+Kontakt per E-Mail
+Wenn du die Kontaktadresse verwendest, werden Nachrichten und Absenderdaten zur Bearbeitung der Anfrage verarbeitet. Der mailto-Link öffnet dein E-Mail-Programm; die Website sendet keine Nachricht automatisch. Rechtsgrundlage, E-Mail-Dienstleister und Aufbewahrungsdauer werden vor Freigabe ergänzt.
+
+Deine Rechte
+Nach Maßgabe der DSGVO bestehen Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Beschwerde bei einer zuständigen Datenschutzaufsicht. Wenn Daten auf Grundlage einer Einwilligung verarbeitet werden, kann diese mit Wirkung für die Zukunft widerrufen werden. Anfragen: @EMAIL@.
+
+Externe Links und App-Datenschutz
+Externe Links öffnen die jeweilige Website; es werden keine externen Ressourcen beim Laden dieser Website eingebettet. Für MotoLean gibt es separate Datenschutzhinweise zur Offline-Beta und zum Play-SDK-Testbuild.

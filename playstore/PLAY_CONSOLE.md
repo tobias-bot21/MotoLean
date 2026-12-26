@@ -1,5 +1,5 @@
 # MotoLean – Vorbereitung Play Console (geschlossene Beta)
-Stand: 26.12.2026 · de.motolean.pro · Version 1.3.0-beta.1 (Code 7)
+Stand: 26.12.2026 · de.motolean.pro · Version 1.3.1-beta.1 (Code 8)
 
 ## Status und Verantwortlichkeiten
 
@@ -36,7 +36,7 @@ Eine bereits seitengeladene Debug-Installation hat eine andere Signatur als die 
 
 - Textvorlage: de-DE/listing.txt. Gratis, keine Werbung, keine In-App-Käufe für den Offline-Beta-Build. Geplante Pro-Einmalzahlung 4,99 € erst nach separatem Test und Freigabe.
 - App-Icon 512×512 und Feature Graphic 1024×500 werden vom Workflow erzeugt. Telefon-Screenshots: echte App aus Emulator/Demo; keine realen Fahrt- oder Personendaten. Mindestens zwei Screenshots prüfen und auswählen. Keine ungeprüften Mockups hochladen.
-- Datenschutzerklärung: im App-Menü Einstellungen / Datenschutz. HTML unter docs/privacy.html ist aus derselben Datei generiert. Für Play einen dauerhaft öffentlich erreichbaren, nicht editierbaren HTTPS-Link bereitstellen (z. B. GitHub Pages für docs/ nach Freigabe der Betreiberangaben). Die URL im Browser ohne Anmeldung überprüfen. Nicht einen privaten Repo-Link oder PDF verwenden.
+- Datenschutzerklärung: im App-Menü Einstellungen / Rechtliches / Datenschutzerklärung. HTML unter docs/privacy.html ist aus derselben Datei generiert. Für Play einen dauerhaft öffentlich erreichbaren, nicht editierbaren HTTPS-Link bereitstellen (z. B. GitHub Pages für docs/ nach Freigabe der Betreiberangaben). Die URL im Browser ohne Anmeldung überprüfen. Nicht einen privaten Repo-Link oder PDF verwenden.
 - App-Zugriff frei: kein Login, Demo ohne Standortberechtigung. Altersgruppe und Inhaltsrating wahrheitsgemäß anhand der Console-Fragen; vorgesehen für Motorradfahrer, nicht speziell Kinder.
 
 ## Datensicherheit – Ausfüllhilfe, abschließend gegen das Build prüfen
@@ -67,3 +67,11 @@ Offizielle Hilfe:
 - https://support.google.com/googleplay/android-developer/answer/10787469
 - https://support.google.com/googleplay/android-developer/answer/9859455
 - https://developer.android.com/studio/publish/app-signing
+
+## TOVEX-Website und Rechtliches (Entwurfsstand)
+- App: Einstellungen → Rechtliches enthält Impressum, Datenschutzerklärung, Nutzungshinweise und E-Mail-Support. Alle Dokumente sind offline lesbar. Keine automatische E-Mail oder Website-Übertragung.
+- Website-Entwurf: `docs/index.html`, Impressum und die getrennten App-/Website-Datenschutzhinweise; keine extern eingebetteten Dienste.
+- Vor öffentlicher Freigabe: Betreibername, rechtlich geeignete ladungsfähige Anschrift und weitere erforderliche Angaben bestätigen; ggf. Projektfreigabe des Impressum-Dienstes einholen. Die Play-Verifizierung ist hiervon unabhängig.
+- Nur zur Veröffentlichung bestimmte Daten in `legal/operator.json` eintragen. Texte unter `legal/templates/` fachlich/rechtlich prüfen und vervollständigen. Dann `python scripts/generate_legal.py` ausführen. Die Freigabeprüfung `python scripts/generate_legal.py --check --public-ready` muss vor dem Veröffentlichen erfolgreich sein; sie ersetzt keine Rechtsprüfung.
+- GitHub Pages ist für diesen Entwurf nicht eingerichtet oder aktiviert worden. Nach Freigabe kann `docs/` als Pages-Quelle verwendet werden. Die Play-Konsole muss auf die tatsächliche öffentlich erreichbare Datenschutzerklärung der veröffentlichten Variante verweisen.
+- Bis dahin nur interne Entwicklung und Test des Entwurfs; kein öffentlicher Rollout oder Live-Kauf/Live-Werbung.

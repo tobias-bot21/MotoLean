@@ -93,3 +93,6 @@ Android 16 (API 36), minSdk 26. Das bestehende Paket de.motolean.pro bleibt erha
 
 ## 1.3.0 beta.1: Free/Pro-Vorbereitung
 Die Offline-Beta hat weiterhin vollen Funktionsumfang und keinerlei Werbe-/Billing-SDKs. Die Debug-APK erlaubt ein vollständig lokales, kostenloses Free/Pro-Rollenspiel inkl. Testwerbefläche. Der separate `play`-Build enthält Google Play Billing und Google-Testbanner mit UMP, aber standardmäßig keine aktivierten Käufe. Produktionswerbung, echte Zahlungen, AdMob- und Play-Konten sowie Nutzer-/Datenschutzfreigaben sind noch nicht eingerichtet. Siehe [Monetarisierungstests](playstore/MONETIZATION_TESTS.md).
+
+## 1.3.1 beta.1: Rechtliches und Website-Entwurf
+Der Rechtliches-Bereich in den Einstellungen enthält die Impressum-, Datenschutz- und Nutzungsentwürfe sowie E-Mail-Support. Für TOVEX Studios liegt ein statischer Website-Entwurf in `docs/` (lokal z. B. mit `python -m http.server --directory docs 8000` ansehen). Keine automatische Veröffentlichung. Betreiberangaben und rechtliche Prüfung fehlen noch; keine Live-Monetarisierung oder öffentliche Freigabe. Die App-Dokumente und Website-Texte werden gemeinsam aus `legal/` generiert. Siehe `playstore/PLAY_CONSOLE.md`.

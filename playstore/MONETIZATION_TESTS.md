@@ -8,7 +8,7 @@
 | Release AAB (Offline-Beta) | Alles im Test freigeschaltet | Keine | Geschlossener Test nach eigener Signierung, keine Gebühren |
 | PlayTest AAB | Google Play Billing 8.3, standardmäßig deaktiviert | Nur Googles Test-ID, explizite Aktivierung + erfolgreiche UMP-Prüfung (Ads 25.5.0, kompatibel mit der geplanten Kotlin-2.2-Basis; vor Live-Freigabe Update prüfen) | Technischer SDK-Test, nicht veröffentlichen |
 
-Paketname bleibt de.motolean.pro. VersionCode 7. Die Artefakte sind unsigniert (außer Debug-APK).
+Paketname bleibt de.motolean.pro. VersionCode 8. Die Artefakte sind unsigniert (außer Debug-APK).
 **Nicht beide AABs mit gleicher Versionsnummer hochladen**. Für einen späteren Play-SDK-Test nach Upload der Offline-Beta Code erhöhen.
 Keine private Adresse, Kontodaten oder Upload-Keystore in GitHub/Chat.
 

@@ -66,7 +66,7 @@ jobs:
           python -m pip install Pillow
           python scripts/generate_play_materials.py --check-policy
           cp -r playstore artifacts/store-media/
-          cp docs/privacy*.html artifacts/store-media/
+          cp -r docs artifacts/store-media/website-preview
 
       - name: Test-APK hochladen
         uses: actions/upload-artifact@v4

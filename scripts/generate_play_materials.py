@@ -2,9 +2,9 @@
 """Generate the store icon and feature graphic from the MotoLean visual identity.
 Only simulated telemetry is shown; no actual ride data or third-party marks."""
 from pathlib import Path
-from html import escape
 from PIL import Image, ImageDraw, ImageFont
 import argparse
+from generate_legal import generate
 
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / "artifacts" / "store-media"
@@ -70,32 +70,11 @@ def graphic():
     d.ellipse(rect((track[-1][0]-9,track[-1][1]-9,track[-1][0]+9,track[-1][1]+9)),fill=WHITE)
     return im.resize((1024,500),Image.Resampling.LANCZOS)
 
-def html_policy(source="app/src/main/assets/privacy_de.txt"):
-    text=(BASE/source).read_text(encoding="utf-8").strip()
-    parts=text.split("\n\n")
-    first=parts[0].splitlines()
-    blocks=[f"<h1>{escape(first[0])}</h1>",f"<p class='date'>{escape(first[1])}</p>"]
-    for block in parts[1:]:
-        lines=block.splitlines()
-        blocks.append("<section><h2>"+escape(lines[0])+"</h2><p>"+escape("\n".join(lines[1:]))+"</p></section>")
-    return """<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MotoLean – Datenschutz</title><style>
-:root{color-scheme:light dark}body{font:16px/1.65 system-ui,sans-serif;max-width:760px;margin:auto;padding:28px 20px 60px}h1{line-height:1.2;font-size:2rem}h2{font-size:1.16rem;margin-top:1.7em}p{white-space:pre-line}.date{opacity:.75}a{color:inherit}section{border-top:1px solid #88909b45}
-</style></head><body><main>
-"""+"\n".join(blocks)+"\n</main></body></html>\n"
-
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--check-policy",action="store_true")
     args=parser.parse_args()
-    policy=BASE/"docs/privacy.html"
-    for target, source in [(policy, "app/src/main/assets/privacy_de.txt"),
-                            (BASE/"docs/privacy-play-test.html", "app/src/play/assets/privacy_de.txt")]:
-        if args.check_policy:
-            assert target.read_text(encoding="utf-8")==html_policy(source), f"Privacy mismatch: {target}"
-        else:
-            target.write_text(html_policy(source), encoding="utf-8")
+    generate(check=args.check_policy)
     icon().save(OUT/"app-icon-512.png",optimize=True)
     graphic().save(OUT/"feature-graphic-1024x500.png",optimize=True)
     print("Play Store media generated:",OUT)

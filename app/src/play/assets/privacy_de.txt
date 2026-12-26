@@ -1,8 +1,12 @@
 Datenschutzerklärung – MotoLean (Play-SDK-Testbuild)
-Stand: 26. Dezember 2026
+Stand: 26. Dezember 2026 – Entwurf · Beta
 
-Entwicklerkontakt
-TOVEX Studios (MotoLean) • toobizplayz21@gmail.com
+Verantwortlicher und Kontakt
+TOVEX Studios
+Rechtlicher Betreiber: noch nicht eingetragen.
+Ladungsfähige Anschrift: noch nicht eingetragen.
+toobizplayz21@gmail.com
+Entwurf für die Beta – noch nicht für die öffentliche Veröffentlichung freigegeben.
 
 1. Daten auf deinem Gerät
 MotoLean verarbeitet die Sensorwerte deines Geräts (Rotation, Beschleunigung, Neigung), bei erteilter genauer Standortberechtigung auch GPS-Position, Höhe, Geschwindigkeit, Genauigkeit und Zeit. Daraus entstehen Telemetrie, Tourenkarten und Fahrstatistiken. Aufzeichnungen enthalten Messwerte, Zeitstempel und Tourennamen. Kalibrierung und App-Einstellungen werden ebenfalls lokal gespeichert. Simulierte Touren sind als Demo gekennzeichnet.
@@ -22,4 +26,4 @@ Du kannst ausdrücklich ausgewählte MotoLean-Dateien einlesen und einen Video-C
 Gespeicherte Touren bleiben auf dem Gerät, bis du sie einzeln oder alle über die App löschst. Dabei werden auch zugehörige lokale Export-Zwischendateien entfernt. Beim nächsten Export werden Zwischendateien über sieben Tage bereinigt; Android kann den Cache auch vorher leeren. Über Androids App-Einstellungen kannst du alle lokalen App-Daten löschen oder die App deinstallieren. Bereits geteilte oder separat gespeicherte Dateien werden dadurch nicht aus anderen Apps oder Speichern gelöscht. Bei einem Gerätewechsel solltest du Touren vorher selbst als JSON sichern.
 
 6. Kontakt und Rechte
-Bei Fragen zum Datenschutz und zu deinen Daten kannst du die oben genannte E-Mail-Adresse verwenden. Wenn du uns selbst per E-Mail kontaktierst, verarbeiten wir die Nachricht und deine Absenderadresse zur Bearbeitung deiner Anfrage. Je nach anwendbarem Datenschutzrecht können dir Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit sowie Beschwerde bei einer zuständigen Datenschutzaufsicht zustehen. Über die Standortberechtigung und das Löschen der gespeicherten Fahrten entscheidest du selbst.
+Bei Fragen zum Datenschutz und zu deinen Daten kannst du die oben genannte E-Mail-Adresse verwenden. Wenn du uns selbst per E-Mail kontaktierst, verarbeiten wir die Nachricht und deine Absenderadresse zur Bearbeitung deiner Anfrage. Die genaue Rechtsgrundlage, Aufbewahrungsfrist und eingesetzten E-Mail-Dienstleister werden vor öffentlicher Freigabe anhand der tatsächlichen Verarbeitung ergänzt. Nach Maßgabe der DSGVO bestehen Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung, Widerspruch und Datenübertragbarkeit sowie Beschwerde bei einer zuständigen Datenschutzaufsicht. Soweit eine Verarbeitung auf Einwilligung beruht, kannst du diese jederzeit mit Wirkung für die Zukunft widerrufen. Über die Standortberechtigung und das Löschen der gespeicherten Fahrten entscheidest du selbst.

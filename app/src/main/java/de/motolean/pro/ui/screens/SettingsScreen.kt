@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -72,7 +72,7 @@ fun SettingsScreen(
     membershipPanel: @Composable () -> Unit
 ) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
-    var showPrivacy by remember { mutableStateOf(false) }
+    var legalPage by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
     Column(
@@ -82,11 +82,15 @@ fun SettingsScreen(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Einstellungen",
-            style = MaterialTheme.typography.headlineMedium,
-            color = PureWhite
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Einstellungen", style = MaterialTheme.typography.headlineMedium,
+                color = PureWhite, modifier = Modifier.weight(1f))
+            TextButton(onClick = { legalPage = LegalPage.MENU.name }) { Text("Rechtliches") }
+        }
 
         membershipPanel()
 
@@ -348,7 +352,7 @@ fun SettingsScreen(
         SectionHeader("Datenschutz & Berechtigungen")
         TelemetryCard {
             Text("Fahrdaten werden auf diesem Gerät verarbeitet. GPS und Benachrichtigungen kannst du jederzeit in Android ändern.", color = TextSecondary, fontSize = 12.sp)
-            OutlinedButton(onClick = { showPrivacy = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { legalPage = LegalPage.PRIVACY.name }, modifier = Modifier.fillMaxWidth()) {
                 Text("Datenschutzerklärung")
             }
             OutlinedButton(onClick = {
@@ -376,17 +380,12 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(6.dp))
     }
 
-    if (showPrivacy) {
-        val privacy = remember { context.assets.open("privacy_de.txt").bufferedReader(Charsets.UTF_8).use { it.readText() } }
-        AlertDialog(
-            onDismissRequest = { showPrivacy = false },
-            title = { Text("Datenschutzerklärung") },
-            text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                    Text(privacy, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
-                }
-            },
-            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Schließen") } }
+    legalPage?.let { selected ->
+        LegalDialog(
+            page = LegalPage.valueOf(selected),
+            onSelect = { legalPage = it.name },
+            onDismiss = { legalPage = null },
+            onShowToast = onShowToast
         )
     }
 

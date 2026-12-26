@@ -27,7 +27,7 @@ a="{http://schemas.android.com/apk/res/android}"
 root=ET.parse(sys.argv[1]).getroot()
 app=root.find("application")
 assert root.get("package")=="de.motolean.pro", "Package identity changed"
-assert root.get(a+"versionCode")=="7", "Unexpected release code"
+assert root.get(a+"versionCode")=="8", "Unexpected release code"
 assert root.find("uses-sdk").get(a+"targetSdkVersion")=="36", "Play target API 36 required"
 play_test = "--play-test" in sys.argv
 permissions={p.get(a+"name") for p in root.findall("uses-permission")}
@@ -52,7 +52,9 @@ with ZipFile(sys.argv[2]) as z:
     assert z.testzip() is None
     names=z.namelist()
     assert "base/manifest/AndroidManifest.xml" in names
-    assert "base/assets/privacy_de.txt" in names
+    for asset in ("privacy_de.txt", "impressum_de.txt", "terms_de.txt", "support_email.txt"):
+        source = Path("app/src") / ("play" if play_test and asset == "privacy_de.txt" else "main") / "assets" / asset
+        assert z.read("base/assets/" + asset) == source.read_bytes(), f"Legal asset mismatch: {asset}"
     assert not any(n.upper().startswith("META-INF/") and n.upper().endswith((".RSA",".DSA",".EC",".SF")) for n in names),"Expected unsigned AAB"
     native=[n for n in names if n.endswith(".so")]
     for lib in native:

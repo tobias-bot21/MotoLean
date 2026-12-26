@@ -14,8 +14,8 @@ android {
         applicationId = "de.motolean.pro"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.3.0-beta.1"
+        versionCode = 8
+        versionName = "1.3.1-beta.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
