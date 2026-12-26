@@ -57,7 +57,7 @@ Diese Version hat keine Internetberechtigung, keinen App-Server, keine Analytics
 - [ ] Datenschutz-URL bestätigt, Store-Grafiken und Screenshots korrekt, Daten-/FGS-Formulare ausgefüllt.
 - [ ] Interner Test oder geschlossener Test; bei neuem persönlichem Konto mindestens 12 kontinuierlich angemeldete Tester über 14 Tage. Rückmeldungen sammeln und Produktionszugang beantragen.
 - [ ] Auf Android 13–17 prüfen: Berechtigungen verweigern/widerrufen; genaue/ungefähre Position, Benachrichtigungen, Rotation/Tablet, Aufnahme, Pause, Sperrbildschirm, Prozessabbruch, JSON/CSV-Import und Teilen, SRT/Videovorschau.
-- [ ] Test auf 16-KB-Speicherseiten-Gerät und Android-Vitals/Pre-Launch-Bericht prüfen. Native Bibliotheken im Bundle gesondert untersuchen, falls vorhanden.
+- [ ] 16-KB-Ausführung auf physischem Gerät/Emulator und Android-Vitals/Pre-Launch-Bericht prüfen. CI prüft die 64-Bit-ELF-Ausrichtung, APK-ZIP-Ausrichtung sowie die AAB-Konfiguration via Bundletool. Statische Prüfergebnisse ersetzen keinen Gerätetest.
 - [ ] Physischer Motorradtest im Sommer gegen unabhängige Referenz: Halterung, Vibration, Roll/Pitch, GPS-Lücken, Messabweichungen, tatsächlicher Akkuverbrauch. Keine Bedienung während der Fahrt.
 - [ ] Vor öffentlichem Rollout: Nutzerfeedback, Richtlinienstatus, Rechtstexte, Versionscode/Key prüfen; keine unvalidierten Sicherheitsversprechen.
 

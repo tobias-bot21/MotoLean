@@ -47,6 +47,14 @@ jobs:
           manifest=$(find app/build/intermediates/merged_manifests/release -name AndroidManifest.xml -print -quit)
           test -f "$manifest"
           python scripts/verify_release.py "$manifest" "$bundle"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 app/build/outputs/apk/debug/app-debug.apk
+          curl --fail --location --retry 3 --silent --show-error \
+            https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar -o /tmp/bundletool.jar
+          echo "378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584  /tmp/bundletool.jar" | sha256sum -c
+          java -jar /tmp/bundletool.jar validate --bundle="$bundle"
+          java -jar /tmp/bundletool.jar dump config --bundle="$bundle" | tee /tmp/motolean-bundle-config.json
+          grep -q "PAGE_ALIGNMENT_16K" /tmp/motolean-bundle-config.json
+          echo "16 KB AAB configuration and APK ZIP alignment verified"
           mkdir -p artifacts
           cp app/build/outputs/apk/debug/app-debug.apk artifacts/MotoLeanPro-debug.apk
           cp "$bundle" artifacts/MotoLeanPro-release-unsigned.aab
