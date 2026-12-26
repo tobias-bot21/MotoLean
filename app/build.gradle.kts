@@ -93,6 +93,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Ads brings an old Fragment transitive dependency; keep Activity Result contracts compatible.
+    "playImplementation"("androidx.fragment:fragment:1.8.9")
     "playImplementation"("com.android.billingclient:billing:8.3.0")
     "playImplementation"("com.google.android.gms:play-services-ads:25.5.0")
     "playImplementation"("com.google.android.ump:user-messaging-platform:4.0.0")

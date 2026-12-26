@@ -115,7 +115,11 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: SDK-Testbundle kompilieren und Lint
-        run: gradle lintPlay bundlePlay --no-daemon --stacktrace
+        run: |
+          gradle lintPlay bundlePlay --no-daemon --stacktrace || {
+            test ! -f app/build/reports/lint-results-play.txt || cat app/build/reports/lint-results-play.txt
+            exit 1
+          }
 
       - name: Play-Testbundle prüfen
         shell: bash
