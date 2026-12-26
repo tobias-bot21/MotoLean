@@ -2,6 +2,10 @@ package de.motolean.pro
 
 import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import android.content.res.Configuration
+import android.view.Surface
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -12,7 +16,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,14 +55,17 @@ import de.motolean.pro.ui.theme.TextPrimary
 
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: MainViewModel by viewModels()
+    private val viewModel: MainViewModel get() = (application as MotoLeanApp).telemetryModel
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        val fine = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        val coarse = result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        viewModel.onLocationPermissionResult(fine || coarse)
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        viewModel.onLocationPermissionResult(fine)
+    }
+
+    private val rideImportLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) viewModel.importRide(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,26 +75,26 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
-        requestRuntimePermissionsIfNeeded()
+        val permissionPrefs = getSharedPreferences("runtime_permission_prompt", MODE_PRIVATE)
+        if (!permissionPrefs.getBoolean("asked", false)) {
+            permissionPrefs.edit().putBoolean("asked", true).apply()
+            requestRuntimePermissionsIfNeeded()
+        }
 
         setContent {
             val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val calibration by viewModel.calibration.collectAsStateWithLifecycle()
-            val calibrationUi by viewModel.calibrationUi.collectAsStateWithLifecycle()
-            val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
-            val sparkline by viewModel.sparklineLean.collectAsStateWithLifecycle()
-            val kammTrail by viewModel.kammTrail.collectAsStateWithLifecycle()
-            val recording by viewModel.recording.collectAsStateWithLifecycle()
             val summaries by viewModel.rideSummaries.collectAsStateWithLifecycle()
             val selectedRide by viewModel.selectedRide.collectAsStateWithLifecycle()
+            val rideBusy by viewModel.rideBusy.collectAsStateWithLifecycle()
             val capabilities by viewModel.capabilities.collectAsStateWithLifecycle()
             val fullscreen by viewModel.fullscreenCockpit.collectAsStateWithLifecycle()
             val toastMsg by viewModel.toastMessage.collectAsStateWithLifecycle()
             val hasLocation by viewModel.hasLocationPermission.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.keepScreenOn) {
-                if (settings.keepScreenOn) {
+            LaunchedEffect(settings.keepScreenOn, selectedTab) {
+                if (settings.keepScreenOn && (selectedTab == AppTab.COCKPIT || selectedTab == AppTab.CALIBRATION)) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -126,7 +132,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 val items = listOf(
                                     Triple(AppTab.COCKPIT, "Cockpit", Icons.Rounded.Speed),
-                                    Triple(AppTab.STATS, "Statistik", Icons.Rounded.BarChart),
+                                    Triple(AppTab.STATS, "Touren", Icons.Rounded.BarChart),
                                     Triple(AppTab.CALIBRATION, "Kalibrieren", Icons.Rounded.Tune),
                                     Triple(AppTab.SETTINGS, "Settings", Icons.Rounded.Settings)
                                 )
@@ -160,7 +166,12 @@ class MainActivity : ComponentActivity() {
                             .padding(innerPadding)
                     ) {
                         when (selectedTab) {
-                            AppTab.COCKPIT -> CockpitScreen(
+                            AppTab.COCKPIT -> {
+                                val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                                val sparkline by viewModel.sparklineLean.collectAsStateWithLifecycle()
+                                val kammTrail by viewModel.kammTrail.collectAsStateWithLifecycle()
+                                val recording by viewModel.recording.collectAsStateWithLifecycle()
+                                CockpitScreen(
                                 telemetry = telemetry,
                                 settings = settings,
                                 calibration = calibration,
@@ -179,7 +190,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRequestPermission = ::requestRuntimePermissionsIfNeeded,
                                 hasLocationPermission = hasLocation
-                            )
+                                )
+                            }
 
                             AppTab.STATS -> StatsScreen(
                                 summaries = summaries,
@@ -188,10 +200,16 @@ class MainActivity : ComponentActivity() {
                                 onSelectRide = viewModel::loadRideDetail,
                                 onLoadSample = viewModel::loadSampleRide,
                                 onDeleteRide = viewModel::deleteRide,
-                                onExportRide = viewModel::exportSelectedRide
+                                onExportRide = viewModel::exportSelectedRide,
+                                onImport = { rideImportLauncher.launch(arrayOf("*/*")) },
+                                onExportSrt = viewModel::exportVideoSrt,
+                                busy = rideBusy
                             )
 
-                            AppTab.CALIBRATION -> CalibrationScreen(
+                            AppTab.CALIBRATION -> {
+                                val telemetry by viewModel.telemetry.collectAsStateWithLifecycle()
+                                val calibrationUi by viewModel.calibrationUi.collectAsStateWithLifecycle()
+                                CalibrationScreen(
                                 telemetry = telemetry,
                                 calibration = calibration,
                                 uiState = calibrationUi,
@@ -206,7 +224,8 @@ class MainActivity : ComponentActivity() {
                                     viewModel.updateSettings { it.copy(demoModeEnabled = false) }
                                 },
                                 onRequestPermission = ::requestRuntimePermissionsIfNeeded
-                            )
+                                )
+                            }
 
                             AppTab.SETTINGS -> SettingsScreen(
                                 settings = settings,
@@ -223,6 +242,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        updateMountDisplayRotation()
+        viewModel.onActivityVisibilityChanged(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateMountDisplayRotation()
+        viewModel.refreshLocationPermission()
+    }
+
+    override fun onStop() {
+        viewModel.onActivityVisibilityChanged(false)
+        super.onStop()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateMountDisplayRotation()
+    }
+
+    private fun updateMountDisplayRotation() {
+        @Suppress("DEPRECATION")
+        val rotation = windowManager.defaultDisplay.rotation
+        viewModel.setDisplayRotation(when (rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        })
+    }
+
     private fun requestRuntimePermissionsIfNeeded() {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -231,6 +283,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
-        permissionLauncher.launch(perms.toTypedArray())
+        val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        val request = if (Manifest.permission.ACCESS_FINE_LOCATION in missing) (missing + Manifest.permission.ACCESS_COARSE_LOCATION).distinct() else missing
+        if (request.isNotEmpty()) permissionLauncher.launch(request.toTypedArray())
+        else viewModel.refreshLocationPermission()
     }
 }

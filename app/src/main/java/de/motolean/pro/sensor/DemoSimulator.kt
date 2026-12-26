@@ -129,7 +129,8 @@ class DemoSimulator {
             mountTiltNowDeg = 47f,
             activeSensorName = "DEMO-SIMULATION",
             fusionActive = true,
-            alertLevel = alert
+            alertLevel = alert,
+            hasValidAttitude = true
         )
     }
 }

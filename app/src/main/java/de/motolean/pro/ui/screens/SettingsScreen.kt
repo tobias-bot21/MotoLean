@@ -342,7 +342,7 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Hinweis: Nutzung auf eigene Verantwortung. Während der Fahrt keine Bedienung am Smartphone vornehmen.",
+                "Messwerte und Warnschwellen sind Schätzungen, keine Grip- oder Sicherheitsgrenze. Nicht während der Fahrt bedienen.",
                 fontSize = 10.5.sp,
                 color = TextMuted
             )

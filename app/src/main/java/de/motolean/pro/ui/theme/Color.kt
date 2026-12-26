@@ -2,14 +2,14 @@ package de.motolean.pro.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val BgObsidian = Color(0xFF090B0F)
+val BgObsidian = Color(0xFF0A0E15)
 val SurfaceCarbon = Color(0xFF12161E)
 val SurfaceElevated = Color(0xFF1A202B)
 val StrokeSubtle = Color(0xFF283142)
 
 val TextPrimary = Color(0xFFF3F6FC)
 val TextSecondary = Color(0xFF93A0B4)
-val TextMuted = Color(0xFF5D6B80)
+val TextMuted = Color(0xFF8492A6)
 
 val SportRed = Color(0xFFFF2E43)
 val SportRedSoft = Color(0x33FF2E43)

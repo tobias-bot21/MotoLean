@@ -10,12 +10,22 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import de.motolean.pro.MotoLeanApp
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import de.motolean.pro.MainActivity
 import de.motolean.pro.R
 
 class TelemetryForegroundService : Service() {
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onDestroy() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        (application as MotoLeanApp).telemetryModel.onForegroundServiceStopped()
+        super.onDestroy()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -25,7 +35,7 @@ class TelemetryForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        if (intent?.action != ACTION_START) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
@@ -46,10 +56,19 @@ class TelemetryForegroundService : Service() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
-        } catch (_: SecurityException) {
+            val lock = wakeLock ?: (getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MotoLean:Recording").apply {
+                    setReferenceCounted(false)
+                    wakeLock = this
+                }
+            if (!lock.isHeld) lock.acquire()
+            (application as MotoLeanApp).telemetryModel.onForegroundServiceReady()
+        } catch (_: Exception) {
+            (application as MotoLeanApp).telemetryModel.onForegroundServiceFailure()
             stopSelf()
         }
-        return START_STICKY
+        // Never restart an orphaned notification after process death.
+        return START_NOT_STICKY
     }
 
     private fun ensureNotificationChannel() {
@@ -94,18 +113,20 @@ class TelemetryForegroundService : Service() {
         private const val ACTION_STOP = "de.motolean.pro.action.STOP_REC"
         private const val EXTRA_STATUS_TEXT = "extra_status_text"
 
-        fun start(context: Context, statusText: String = "Schräglage & GPS werden aufgezeichnet") {
+        fun start(context: Context, statusText: String = "Schräglage & GPS werden aufgezeichnet"): Boolean {
             val intent = Intent(context, TelemetryForegroundService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_STATUS_TEXT, statusText)
             }
-            try {
+            return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
-            } catch (_: Throwable) {
+                true
+            } catch (_: Exception) {
+                false
             }
         }
 
