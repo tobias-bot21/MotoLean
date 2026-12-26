@@ -1,7 +1,7 @@
 package de.motolean.pro.model
 
 enum class MountOrientation(val label: String, val shortLabel: String) {
-    AUTO("Automatisch (Display)", "Auto"),
+    AUTO("Automatisch (bei Kalibrierung)", "Auto"),
     PORTRAIT("Hochformat (Quad-Lock Mitte)", "Hochformat"),
     LANDSCAPE_LEFT("Querformat (Kopf links)", "Quer L"),
     LANDSCAPE_RIGHT("Querformat (Kopf rechts)", "Quer R")
@@ -28,8 +28,8 @@ enum class FusionAlgorithm(val label: String, val description: String) {
         "Ideal für Tests im Stand, langsame Fahrten oder ohne GPS-Signal."
     ),
     CENTRIPETAL_GPS(
-        "Reine Zentripetal-Physik",
-        "Berechnet Schräglage ab Schwelle direkt aus arctan(v · ω / g) per Gyro + GPS."
+        "GPS-Physik (stark gewichtet)",
+        "Schätzt Gleichgewichtsschräglage mit Gyro + GPS; bei schnellen Bewegungen überwiegt der Lagesensor."
     )
 }
 
@@ -97,7 +97,8 @@ data class CalibrationData(
     val pitchTrimDeg: Float = 0f,
     /** Manual yaw correction in degrees if Quad Lock head sits slightly twisted (-45 .. +45). */
     val yawOffsetDeg: Float = 0f,
-    val calibratedAtMillis: Long = 0L
+    val calibratedAtMillis: Long = 0L,
+    val calibratedDisplayRotationDeg: Int = 0
 )
 
 data class AppSettings(
@@ -163,7 +164,10 @@ data class LiveTelemetry(
     val peakLatG: Float = 0f,
     val peakPitchUpDeg: Float = 0f,
     val peakPitchDownDeg: Float = 0f,
-    val alertLevel: Int = 0 // 0 = normal, 1 = warning, 2 = alarm
+    val alertLevel: Int = 0, // 0 = normal, 1 = warning, 2 = alarm
+    val hasValidAttitude: Boolean = false,
+    val hasGpsSpeed: Boolean = hasGpsFix,
+    val hasGpsAltitude: Boolean = hasGpsFix
 )
 
 data class TelemetrySample(
@@ -177,7 +181,9 @@ data class TelemetrySample(
     val lat: Double,
     val lon: Double,
     val alt: Double,
-    val gpsOk: Boolean
+    val gpsOk: Boolean,
+    val speedOk: Boolean = gpsOk,
+    val altitudeOk: Boolean = gpsOk
 )
 
 data class RideSummary(
@@ -200,7 +206,9 @@ data class RideSummary(
     val isSample: Boolean = false,
     /** Distribution bins for left & right: [0-10, 10-20, 20-30, 30-40, 40-50, 50+] */
     val leftBins: List<Int> = List(6) { 0 },
-    val rightBins: List<Int> = List(6) { 0 }
+    val rightBins: List<Int> = List(6) { 0 },
+    val cornerThresholdDeg: Float = 15f,
+    val hasAbsoluteTime: Boolean = true
 )
 
 data class RideRecord(
