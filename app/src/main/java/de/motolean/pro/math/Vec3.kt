@@ -15,6 +15,8 @@ data class Vec3(val x: Float, val y: Float, val z: Float) {
         x * o.y - y * o.x
     )
 
+    fun isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite()
+
     fun length(): Float = sqrt(x * x + y * y + z * z)
 
     fun normalized(): Vec3 {

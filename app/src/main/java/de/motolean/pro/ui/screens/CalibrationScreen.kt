@@ -178,7 +178,7 @@ fun CalibrationScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Motorrad auf ebenem Boden exakt senkrecht halten (Montageständer oder draufsitzen mit Füßen oben). Nach dem Start hast du 3 Sekunden Zeit, bevor 60 Sensor-Samples gemittelt werden.",
+                text = "Motorrad im Stand auf ebenem Boden senkrecht und sicher abgestützt halten, Lenker geradeaus. Nach dem Start hast du 3 Sekunden Zeit, bevor 60 Sensor-Samples gemittelt werden.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary
             )
@@ -247,7 +247,7 @@ fun CalibrationScreen(
         }
 
         // Mounting Orientation Selector
-        SectionHeader("Handy-Ausrichtung auf der Gabelbrücke")
+        SectionHeader("Handy-Ausrichtung auf der Gabelbrücke", subtitle = "Auto übernimmt die Displayausrichtung beim Kalibrieren. Nach Montagewechsel neu kalibrieren.")
         TelemetryCard {
             val rows = MountOrientation.entries.chunked(2)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
